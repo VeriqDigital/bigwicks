@@ -19,7 +19,7 @@ export default function ProductImage({ image }: { image: { url: string; alt: str
     try { catalogImageLoader({ src: image.url, width: 320 }); usable = true; }
     catch { /* A malformed optional image must not break the catalog. */ }
   }
-  return <div className="relative aspect-[4/3] overflow-hidden border-b border-(--border) bg-[#eeeee9]">
+  return <div className="product-image relative aspect-[4/3] overflow-hidden border-b border-(--border) bg-[#eeeee9]">
     {image && usable && !failed ? <Image src={image.url} alt={image.alt} loader={catalogImageLoader} fill
       sizes="(max-width: 639px) calc(100vw - 40px), (max-width: 1023px) calc((100vw - 80px) / 2), (max-width: 1279px) 30vw, (max-width: 1535px) 23vw, 294px"
       className="object-contain p-4" onError={() => setFailed(true)} /> :
