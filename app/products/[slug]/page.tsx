@@ -42,10 +42,10 @@ export default async function ProductPage({ params }: Props) {
         <div className="product-detail-image"><ProductImage image={product.image} /></div>
         <div className="product-detail-copy">
           <p className="public-kicker">{product.category?.name ?? "Fireworks"}</p><h1>{product.name}</h1>
-          <dl><div><dt>Item number</dt><dd>{product.sku}</dd></div>
+          {(product.brand || customerProduct?.packing) && <dl>
             {product.brand && <div><dt>Brand</dt><dd>{product.brand}</dd></div>}
             {customerProduct?.packing && <div><dt>Case packing</dt><dd>{customerProduct.packing}</dd></div>}
-          </dl>
+          </dl>}
           {product.description && <p className="product-description">{product.description}</p>}
           {!pricing && <Link className="product-visit" href="/#visit">Plan your store visit <span aria-hidden="true">→</span></Link>}
           <WholesaleAccess customer={pricing !== null} price={price} unavailable={pricing?.status === "unavailable"} />
