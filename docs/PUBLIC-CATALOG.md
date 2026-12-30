@@ -29,9 +29,9 @@ Unmapped cards, categories without eligible public products and ambiguous mappin
 
 ## Packing, pricing and canonical links
 
-The public DTO explicitly excludes `packing`, wholesale availability/control fields and all prices. Anonymous HTML, Flight, metadata and sitemap never receive packing. Product details show case packing only from the existing authorized customer catalog result. Products absent from that result do not show packing on their detail page, even to a customer.
+Packaging is approved for public display. The public DTO includes the existing Sanity `packing` field; product cards and detail pages show it to all visitors, including when a product has no authorized wholesale price. Preserve supplier notation without conversion or interpretation. Missing/empty packing produces no label. Detail pages use public packing once, without adding a second customer-only value.
 
-Sanity's existing content dataset is public: this removes packing from anonymous website responses, not direct Sanity dataset queries. Sensitive prices remain exclusively in PostgreSQL.
+The existing shared Sanity content read is the single source of packing; no extra query, schema change or data write is needed. The public DTO still excludes wholesale availability/control fields and all prices. Sensitive prices remain exclusively in PostgreSQL.
 
 Anonymous requests never call the price service or read `ProductPrice`. Approved customers use the existing independently authorized zero-input service, which resolves their current saved SQL tier and selects only that tier. Query strings cannot select a tier. Product responses remain dynamic/private/no-store; there is no shared price cache or new API. Metadata/sitemap use only the public content service, with no price/Offer JSON-LD.
 
@@ -64,7 +64,9 @@ Videos retain the normalized YouTube/Vimeo allowlist, fixed HTTPS embeds, descri
 
 Pricing authorization/query logic, order services, snapshots, replay handling, Excel template pinning/generation/downloads and mail behavior are unchanged.
 
-## Validation against corrected implementation
+## Historical PR #32 validation (before public packaging approval)
+
+Packing-absence assertions in this historical run are superseded by the public packaging contract above. Current regression tests require anonymous HTML/Flight and rendered cards/details to include packing when supplied, omit missing/empty values, and show it only once for authenticated customers. Pricing isolation, visibility, search, category navigation, canonical URLs and responsive checks remain active. The homepage FAQ also verifies the approved in-store demonstration and QR-code answer.
 
 Runs use existing sanitized isolated runners, fictional Sanity fixtures, disposable local PostgreSQL and intercepted email. No old build was reused.
 
@@ -81,11 +83,21 @@ Full corrected-run log: `.test-runtime/pr32-corrections-integration.log`. Screen
 
 New tests cover all four flag combinations, legacy defaults, malformed visibility, packing absence from public DTO/HTML/Flight, authorized packing, canonical portal links, hidden/invalid public link suppression, curated images and explicit category mappings. Existing tier isolation, tampering, video safety and order/Excel regressions remain active.
 
+## 2026-12-29 public packaging and FAQ verification
+
+- `node tests/security/run.mjs unit`: **460 passed**. Lint and typecheck commands through the same runner also passed.
+- `node tests/security/run.mjs integration`: **736 unit/database/security tests passed**; both unconfigured and fictional-Sanity-configured production builds passed. Unconfigured browsers: **33 passed, 41 intentionally skipped**. Configured browsers: **44 Chromium passed**, including all **14 public-catalog tests**; **5 Firefox order tests failed during browser setup**, so the overall command exited **1**.
+- Firefox failures report `browserContext.newPage: Cannot read properties of undefined (reading '_page')` before application interaction, matching the previously documented runtime issue above. Firefox order behavior remains unverified.
+- Visually reviewed product cards/details at **390, 768 and 1440 px**, plus the missing-packing fallback. Packaging is readable without empty labels or horizontal overflow. The FAQ answer passed browser checks at all three widths. The isolated runner stubs font transport and external embeds; live font/video rendering is outside this verification.
+- Final diff and `git diff --check` reviewed. No schema, dependency, SKU requirement, pricing/authorization, ordering or Excel infrastructure changes. PROJECT lists no concrete legacy-client identifiers; the repository-wide targeted search found no cleanup targets.
+
+Run log: `.test-runtime/packaging-integration.log`. Screenshots are retained under `.test-runtime/security-source-qeudmL/test-results/`. These local artifacts are ignored and excluded from the PR. No production data or deployment was involved.
+
 ## Staff actions after deployment
 
 1. Review public flags, particularly legacy documents without an explicit value. Set `publiclyVisible=false` where needed. Change `available` only when wholesale availability should change.
 2. Select each relevant category's **Homepage category card**, once per card, and verify filtered destinations.
-3. Verify anonymous packing/price absence, both customer tiers, public-only and wholesale-only products with real accounts.
+3. Verify anonymous packing display and price absence, missing-packing fallbacks, no duplicate packing for either customer tier, and public-only/wholesale-only visibility with real accounts.
 4. Smoke-test canonical links, real videos, sitemap and a controlled order through confirmation, admin view, Excel download and notification attachment.
 
 No production migration, data write, merge or deployment was performed here.

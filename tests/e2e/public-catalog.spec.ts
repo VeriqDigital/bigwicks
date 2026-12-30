@@ -9,7 +9,7 @@ const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.
 const keys = [1, 2, 3, 4].map((i) => `f9000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
 const products = [
   fictionalProduct({ catalogKey: keys[0], publiclyVisible: true, slug: "fictional-cake", name: "Discovery cake", category: { _id: "actual-cakes-id", name: "Catalog cakes", homepageCard: "500-gram-cakes" }, videoUrl: "https://youtu.be/abcdefghijk?autoplay=1" }),
-  fictionalProduct({ _id: "second", catalogKey: keys[1], publiclyVisible: true, available: false, name: "Discovery fountain", category: { _id: "actual-fountains-id", name: "Catalog fountains", homepageCard: "fountains" }, image: null, description: null }),
+  fictionalProduct({ _id: "second", catalogKey: keys[1], publiclyVisible: true, available: false, name: "Discovery fountain", category: { _id: "actual-fountains-id", name: "Catalog fountains", homepageCard: "fountains" }, image: null, description: null, packing: null }),
   fictionalProduct({ _id: "hidden", catalogKey: keys[2], publiclyVisible: false, slug: "hidden-discovery", name: "Hidden discovery", available: true }),
   fictionalProduct({ _id: "invalid-video", catalogKey: keys[3], slug: "invalid-video", name: "Unpriced discovery", videoUrl: "javascript:alert(1)" }),
 ];
@@ -49,7 +49,9 @@ test("anonymous HTML and Flight have public content but no wholesale values or h
       const response = await page.request.get(path, { headers });
       expect(response.ok()).toBe(true);
       const body = await response.text();
-      for (const value of [...prices, "18/6/6", "Case packing", "Hidden discovery", "hidden-discovery", tier1, tier2, 'data-testid="product-price"', '"price":', '"pricingTierId":']) expect(body).not.toContain(value);
+      for (const value of [...prices, "Hidden discovery", "hidden-discovery", tier1, tier2, "Tier 1", "Tier 2", 'data-testid="product-price"', '"price":', '"pricingTierId":']) expect(body).not.toContain(value);
+      expect(body.includes("18/6/6")).toBe(path !== `/products/${keys[1]}`);
+      expect(body.includes("Case packing")).toBe(path !== `/products/${keys[1]}`);
       if (headers.RSC) expect(response.headers()["content-type"]).toContain("text/x-component");
       expect(response.headers()["cache-control"]).toContain("no-store");
       const tampered = await (await page.request.get(`${path}?pricingTierId=${tier2}&price=0.01`, { headers })).text();
@@ -76,9 +78,18 @@ for (const tier of [1, 2] as const) {
         for (const forbidden of prices.filter((_, i) => i !== tier - 1)) expect(tampered).not.toContain(forbidden);
       }
     }
+    await page.goto("/products");
+    const card = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Discovery cake", exact: true }) });
+    await expect(card.getByText("Case packing: 18/6/6", { exact: true })).toHaveCount(1);
+    await expect(card.getByTestId("product-price")).toHaveText(prices[tier - 1]);
     await page.goto("/products/fictional-cake");
     await expect(page.getByTestId("product-price")).toHaveText(prices[tier - 1]);
-    await expect(page.getByText("18/6/6", { exact: true })).toBeVisible();
+    await expect(page.getByText("Case packing", { exact: true })).toHaveCount(1);
+    await expect(page.getByText("18/6/6", { exact: true })).toHaveCount(1);
+    await page.goto("/products/invalid-video");
+    await expect(page.getByText("Case packing", { exact: true })).toHaveCount(1);
+    await expect(page.getByText("18/6/6", { exact: true })).toHaveCount(1);
+    await expect(page.getByTestId("product-price")).toHaveCount(0);
     await page.getByRole("link", { name: /Open wholesale catalog/ }).click();
     await expect(page.getByLabel("Cases for Discovery cake")).toBeVisible();
     await expect(page.getByRole("link", { name: /Product details for Discovery cake/ })).toHaveAttribute("href", "/products/fictional-cake");
@@ -130,10 +141,10 @@ test("public visibility and wholesale availability independently control all fou
     for (const headers of [{}, { RSC: "1" }] as Record<string, string>[]) {
       const catalog = await (await request.get("/products", { headers })).text();
       expect(catalog.includes("Discovery cake")).toBe(publiclyVisible);
-      expect(catalog).not.toContain(prices[0]); expect(catalog).not.toContain("18/6/6");
+      expect(catalog).not.toContain(prices[0]); expect(catalog.includes("18/6/6")).toBe(publiclyVisible);
       const detail = await (await request.get("/products/fictional-cake", { headers })).text();
       expect(detail.includes("Discovery cake")).toBe(publiclyVisible);
-      expect(detail).not.toContain(prices[0]); expect(detail).not.toContain("18/6/6");
+      expect(detail).not.toContain(prices[0]); expect(detail.includes("18/6/6")).toBe(publiclyVisible);
     }
     const sitemap = await (await request.get("/sitemap.xml")).text();
     expect(sitemap.includes("/products/fictional-cake")).toBe(publiclyVisible);
@@ -177,11 +188,44 @@ test("safe video embeds, canonical metadata, and invalid/no video states", async
 test("public catalog and detail work at phone, tablet and desktop widths", async ({ page }, testInfo) => {
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    for (const path of ["/products", "/products/fictional-cake"]) {
+    for (const path of ["/products", "/products/fictional-cake", `/products/${keys[1]}`]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      if (path === "/products") {
+        const card = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Discovery cake", exact: true }) });
+        await expect(card.getByText("Case packing: 18/6/6", { exact: true })).toBeVisible();
+        const missing = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Discovery fountain", exact: true }) });
+        await expect(missing.getByText(/Case packing/)).toHaveCount(0);
+      } else if (path.endsWith("fictional-cake")) {
+        await expect(page.getByText("Case packing", { exact: true })).toBeVisible();
+        await expect(page.getByText("18/6/6", { exact: true })).toBeVisible();
+      } else {
+        await expect(page.getByText(/Case packing/)).toHaveCount(0);
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-      await page.screenshot({ path: testInfo.outputPath(`${path.endsWith("cake") ? "detail" : "catalog"}-${width}.png`), fullPage: true });
+      await page.screenshot({ path: testInfo.outputPath(`${path === "/products" ? "catalog" : path.endsWith("cake") ? "detail" : "missing-packing"}-${width}.png`), fullPage: true });
     }
+  }
+});
+
+for (const packing of [undefined, null, "", "   "]) {
+  test(`missing or empty packing ${JSON.stringify(packing)} leaves no labels on cards or details`, async ({ page }) => {
+    await content([fictionalProduct({ ...products[0], packing, brand: null })]);
+    for (const path of ["/products", "/products/fictional-cake"]) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { name: "Discovery cake", exact: true })).toBeVisible();
+      await expect(page.getByText(/Case packing/)).toHaveCount(0);
+      await expect(page.locator(".product-detail-copy dl")).toHaveCount(0);
+    }
+  });
+}
+
+test("homepage FAQ shows the approved demonstration and QR-code answer at all widths", async ({ page }) => {
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Can I see what a firework looks like before buying?" }).click();
+    await expect(page.getByText("Big Wicks uses in-store demonstrations to help shoppers select the firework that best fits their needs. In addition, most of our products have QR codes that allow you to scan and view the items with smart devices.", { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

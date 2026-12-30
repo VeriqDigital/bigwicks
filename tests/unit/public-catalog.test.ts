@@ -19,10 +19,22 @@ beforeEach(() => {
 
 it("serves a public allowlisted DTO without pricing or an auth/pricing call", async () => {
   const result = await getPublicCatalog();
-  expect(result.products[0]).toMatchObject({ name: "Fictional test product one", slug: "sample", video: null });
+  expect(result.products[0]).toMatchObject({ name: "Fictional test product one", slug: "sample", video: null, packing: "18/6/6" });
   expect(JSON.stringify(result)).not.toMatch(/91827\.31|81726\.42|71625\.53|tier1|tier2|price/);
-  expect(result.products[0]).not.toHaveProperty("packing");
+  for (const field of ["available", "publiclyVisible", "pricingTierId", "unitCost"]) expect(result.products[0]).not.toHaveProperty(field);
   expect(mock.user).not.toHaveBeenCalled(); expect(mock.pricing).not.toHaveBeenCalled();
+});
+
+it.each(["18/6/6", "4/1", "6 x 12 (assorted)"])("preserves public packing notation %s without interpretation", async (packing) => {
+  mock.content.mockResolvedValue([fictionalProduct({ packing, available: false })]);
+  expect((await getPublicCatalog()).products[0].packing).toBe(packing);
+  expect(mock.content).toHaveBeenCalledTimes(1);
+  expect(mock.pricing).not.toHaveBeenCalled();
+});
+
+it.each([undefined, null, "", "   "])("normalizes missing or empty public packing %j to null", async (packing) => {
+  mock.content.mockResolvedValue([fictionalProduct({ packing })]);
+  expect((await getPublicCatalog()).products[0].packing).toBeNull();
 });
 
 it("preserves existing visibility, excludes drafts/releases and fails closed for slug collisions", async () => {

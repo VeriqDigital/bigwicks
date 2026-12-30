@@ -44,7 +44,9 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
             <Link href={productHref(product.slug)} prefetch={false} className="product-card-link">
               <ProductImage image={product.image} />
               <div className="product-card-copy"><p className="public-kicker">{product.category?.name ?? "Fireworks"}</p><h2>{product.name}</h2>
-                {product.brand && <p>{product.brand}</p>}<span className="product-card-action">View product <span aria-hidden="true">→</span></span>
+                {product.brand && <p>{product.brand}</p>}
+                {product.packing && <p>Case packing: {product.packing}</p>}
+                <span className="product-card-action">View product <span aria-hidden="true">→</span></span>
               </div>
             </Link>
             {prices.has(product.catalogKey) && <p className="product-card-price">Your case price <strong data-testid="product-price">{prices.get(product.catalogKey)}</strong></p>}
