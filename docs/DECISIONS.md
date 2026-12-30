@@ -32,6 +32,16 @@ client/configuration/remaining operational gates still need separate authorizati
 
 ## Decision log
 
+### 2026-12-29 — Public packaging and FAQ approval
+
+Client approved public display of the existing Sanity `packing` field on product
+cards and detail pages. Preserve supplier notation and hide missing/empty values;
+use public content once for anonymous and authenticated visitors. This supersedes
+the September 30 customer-only packing restriction. Wholesale pricing, tier
+authorization, visibility, ordering and Excel infrastructure remain unchanged.
+The demonstration FAQ now uses the client's approved in-store demonstration and
+QR-code wording recorded in `CONTENT.md`. No schema/data changes or deployment.
+
 ### 2026-09-30 — Public catalog and product discovery
 
 User authorized public catalog/detail routes, video support and authenticated
@@ -41,7 +51,8 @@ tier pricing on the same pages. Reuse Sanity content/identity and the existing
 start hidden; explicit false hides public content without changing orderability.
 Optional slug/video fields extend the current product schema. Curated homepage
 images remain in `data/fireworks.ts`; categories explicitly select a homepage card
-and links use actual category IDs. Packing is customer-only in website responses.
+and links use actual category IDs. Packing was initially customer-only in website
+responses; the December 29 approval above supersedes that restriction.
 One shared public resolver supplies canonical slugs to the wholesale DTO, with no
 extra content read. Public content and metadata never read SQL prices; authenticated
 pricing delegates to the existing zero-input authorization service. Orders and

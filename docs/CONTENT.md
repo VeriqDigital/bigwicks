@@ -18,6 +18,10 @@ and initial visibility still require review; current non-production onboarding
 and remaining pricing/content gaps are recorded in [ONBOARDING.md](ONBOARDING.md#current-status).
 These rules supersede earlier unconfirmed unit/source/tier notes.
 
+Packing is approved for public display on product cards and detail pages. Use the
+existing Sanity `packing` value, preserve its notation, and omit empty values.
+Wholesale prices and pricing-tier information remain private.
+
 **Public business name:** Big Wicks Fireworks  
 **Legal/business name currently used:** Big Wicks Fireworks LLC  
 **Current descriptor:** Fireworks store / retail fireworks destination  
@@ -90,6 +94,12 @@ Secondary actions:
 - Browse product categories
 - Contact Big Wicks
 - Call the store
+
+### Approved product-demonstration FAQ
+
+**Can I see what a firework looks like before buying?**
+
+Big Wicks uses in-store demonstrations to help shoppers select the firework that best fits their needs. In addition, most of our products have QR codes that allow you to scan and view the items with smart devices.
 
 ---
 

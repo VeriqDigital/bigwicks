@@ -1,7 +1,7 @@
 import "server-only";
 import type { CatalogContent, normalizeCatalogContent } from "./normalize";
 
-export type PublicProduct = Omit<CatalogContent, "available" | "publiclyVisible" | "packing" | "slug"> & { slug: string };
+export type PublicProduct = Omit<CatalogContent, "available" | "publiclyVisible" | "slug"> & { slug: string };
 
 // Shared public eligibility/canonical URL resolution. No auth, SQL or reads here.
 export function publicCatalogProducts({ products, knownKeys }: ReturnType<typeof normalizeCatalogContent>): PublicProduct[] {
@@ -15,7 +15,7 @@ export function publicCatalogProducts({ products, knownKeys }: ReturnType<typeof
     // Hidden and wholesale-unavailable products reserve their slugs too.
     if (!product.publiclyVisible || !slug || counts.get(slug) !== 1 || (slug !== product.catalogKey && knownKeys.has(slug))) return [];
     return [{ catalogKey: product.catalogKey, slug, sku: product.sku, name: product.name,
-      category: product.category, description: product.description, brand: product.brand,
+      category: product.category, description: product.description, brand: product.brand, packing: product.packing,
       image: product.image, video: product.video ?? null }];
   }).sort((a, b) => a.name.localeCompare(b.name, "en-US") || a.catalogKey.localeCompare(b.catalogKey));
 }
