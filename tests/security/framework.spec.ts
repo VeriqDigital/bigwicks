@@ -14,9 +14,13 @@ test("FRAMEWORK: local image optimization and missing/disallowed images", async 
   expect(metadata.format).toBe("webp");
   expect((await request.get("/fictional-missing-image.png")).status()).toBe(404);
   const missing = await request.get("/_next/image", { params: { url: "/fictional-missing-image.png", w: "64", q: "75" } });
-  // The optimizer rejects the missing route's HTML as an invalid image.
-  expect(missing.status()).toBe(400);
-  expect(await missing.text()).toBe("The requested resource isn't a valid image.");
+  // Next 16.5 propagates a missing source's status before decoding its body.
+  expect(missing.status()).toBe(404);
+  expect(await missing.text()).toBe('"url" parameter is valid but internal response is invalid');
+  // A successful HTML response must still be rejected as an invalid image.
+  const html = await request.get("/_next/image", { params: { url: "/", w: "64", q: "75" } });
+  expect(html.status()).toBe(400);
+  expect(await html.text()).toBe("The requested resource isn't a valid image.");
   const remote = await request.get("/_next/image", { params: { url: "https://images.example.test/fictional.png", w: "64", q: "75" } });
   expect(remote.status()).toBe(400);
   // Tiny benign in-memory fixture exercises the patched native AVIF codec too.

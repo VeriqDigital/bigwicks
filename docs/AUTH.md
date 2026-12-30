@@ -92,7 +92,7 @@ requires separate authorization; Milestone 7E does not create a real administrat
 
 ## Architecture
 
-- PostgreSQL with Prisma 7.10.0 and the Node PostgreSQL driver adapter. The generated
+- PostgreSQL with Prisma 7.10.1 and the Node PostgreSQL driver adapter. The generated
   client is ignored and recreated by `db:generate`, `typecheck` and `build`.
 - `User` is authentication identity: normalized unique email, nullable Argon2id
   password hash, ADMIN/CUSTOMER role, active flag and session revocation version.

@@ -51,6 +51,8 @@ Next.js and its ESLint configuration to 16.3.4 for framework security remediatio
 See the [dated remediation record](docs/SECURITY-REMEDIATION.md) for resolved
 dependencies, verification and remaining release gates. The
 [original audit](docs/SECURITY-AUDIT.md) remains a historical baseline.
+The [F01 dependency review](docs/DEPENDENCY-SECURITY.md) covers the subsequent
+Next.js 16.5.3 update, native image checks and remaining CLI advisories.
 
 Real catalog onboarding is complete in **non-production only**, as confirmed by
 the user: Sanity `sim96pgy` / `development` contains 302 products and 17 categories;
@@ -63,7 +65,7 @@ invitations have occurred. See [current onboarding status](docs/ONBOARDING.md#cu
 
 ## Stack
 
-- Next.js 16.3.4 App Router
+- Next.js 16.5.3 App Router
 - React 19
 - TypeScript
 - Tailwind CSS 4

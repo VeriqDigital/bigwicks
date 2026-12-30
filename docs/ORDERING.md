@@ -126,7 +126,7 @@ There is no durable draft or customer order-history list. If a browser is closed
 and loses its review/confirmation URL, staff can locate the saved request.
 
 On `submitted`, the Server Action calls `redirect(confirmationPath,
-RedirectType.replace)` outside any catch block. Next.js 16.3.4 supplies an HTTP 200
+RedirectType.replace)` outside any catch block. Next.js 16.5.3 supplies an HTTP 200
 fetch-action response with `x-action-redirect` and manages confirmation navigation
 and history replacement (native form redirects still use HTTP 303). The client
 handles only returned review/invalid results and ordinary transport failures;
@@ -144,8 +144,9 @@ action result. The previous browser `location.replace()` could race that work.
 The framework-owned redirect removes that competing navigation; no timing delay
 or custom error boundary is added.
 
-Milestone 6B upgrades the framework to 16.3.4. The submission/recovery design is
-preserved; version-specific verification is recorded in [SECURITY-REMEDIATION.md](SECURITY-REMEDIATION.md).
+The [F01 dependency review](DEPENDENCY-SECURITY.md) records the latest browser
+checks for this submission and recovery flow. The [Milestone 6B record](SECURITY-REMEDIATION.md)
+covers the earlier 16.3.4 upgrade.
 
 The existing shared PostgreSQL/HMAC limiter allows 30 review/new-submission attempts
 per user per minute, bounding malformed requests and content work. Inside the
