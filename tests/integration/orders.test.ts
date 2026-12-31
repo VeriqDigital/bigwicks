@@ -7,7 +7,7 @@ vi.mock("@/lib/orders/email", () => ({ sendOrderEmail: mock.email }));
 vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw new Error(`redirect:${url}`); }, notFound: () => { throw new Error("notFound"); } }));
 import { getDb } from "@/lib/db";
 import { reviewOrder, submitOrder } from "@/lib/orders/service";
-import { getAdminOrder, getAdminOrders, getCustomerConfirmation } from "@/lib/orders/reads";
+import { findSubmissionReference, getAdminOrder, getAdminOrders, getCustomerConfirmation } from "@/lib/orders/reads";
 import { openOrderReview, sealOrderReview } from "@/lib/orders/review-token";
 import { fictionalProduct } from "../fixtures/catalog";
 
@@ -119,6 +119,43 @@ it("concurrent/replayed final submissions create one order and one notification,
   expect(await saved()).toHaveLength(1); expect(mock.email).toHaveBeenCalledTimes(1);
   await db.productPrice.deleteMany({ where: { catalogKey: key } }); mock.content.mockRejectedValue(new Error("offline"));
   await submit(review.token); expect(await saved()).toHaveLength(1); expect(mock.email).toHaveBeenCalledTimes(1);
+});
+it("checks a lost confirmation without writing, and permits a separate identical review", async () => {
+  const first = await stage();
+  expect(await findSubmissionReference(first.submissionId)).toBeNull();
+  expect(await findSubmissionReference("invalid")).toBeNull();
+  expect(await saved()).toHaveLength(0);
+  const reference = await submit(first.token);
+  mock.content.mockRejectedValue(Error("offline"));
+  expect(await findSubmissionReference(first.submissionId)).toBe(reference);
+  expect(await submit(first.token)).toBe(reference);
+  expect(mock.email).toHaveBeenCalledTimes(1);
+  mock.auth.mockResolvedValue({ user: other });
+  expect(await findSubmissionReference(first.submissionId)).toBeNull();
+  mock.auth.mockResolvedValue({ user: customer });
+  mock.content.mockResolvedValue(products());
+  const next = await stage();
+  expect(next.submissionId).not.toBe(first.submissionId);
+  expect(await submit(next.token)).not.toBe(reference);
+  expect(await saved()).toHaveLength(2);
+  expect(mock.email).toHaveBeenCalledTimes(2);
+});
+it("recovers an unacknowledged commit and exposes pending notification to staff", async () => {
+  const review = await stage();
+  const transaction = db.$transaction.bind(db);
+  const spy = vi.spyOn(db, "$transaction").mockImplementationOnce(async (...args) => {
+    await Reflect.apply(transaction, db, args);
+    throw new Error("Lost commit acknowledgement");
+  });
+  try {
+    const reference = await submit(review.token);
+    expect(await submit(review.token)).toBe(reference);
+    expect(await saved()).toHaveLength(1);
+    expect(mock.email).not.toHaveBeenCalled();
+    mock.auth.mockResolvedValue({ user: admin });
+    expect((await getAdminOrders(undefined)).orders).toContainEqual(expect.objectContaining({ reference, notificationStatus: "PENDING" }));
+    expect(await getAdminOrder(reference)).toMatchObject({ notificationStatus: "PENDING", excelExport: { state: "PENDING" } });
+  } finally { spy.mockRestore(); }
 });
 it("rejects expired or tampered reviews and cross-customer token reuse", async () => {
   const review = await stage(); const payload = openOrderReview(review.token, { ...customer, customer: customer.customer! });

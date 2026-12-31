@@ -48,7 +48,7 @@ type Snapshot = Awaited<ReturnType<typeof currentSnapshot>>;
 function reviewState(user: CustomerPrincipal, snapshot: Snapshot, items: RequestedItem[], submissionId: string = randomUUID(), changed = false): OrderState {
   const token = sealOrderReview({ userId: user.id, customerId: user.customer.id, sessionVersion: user.sessionVersion, submissionId,
     expiresAt: Date.now() + 15 * 60 * 1000, hash: snapshot.hash, items });
-  return { status: "review", review: { items: snapshot.items, total: snapshot.total, token },
+  return { status: "review", review: { items: snapshot.items, total: snapshot.total, token, submissionId },
     ...(changed ? { message: "Your order changed before submission. Review the refreshed values, then submit again. No order was created." } : {}) };
 }
 async function attemptLimit(userId: string) {
@@ -127,9 +127,13 @@ export async function submitOrder(token: unknown): Promise<OrderState> {
     } catch { /* PENDING signals an interrupted/uncertain attempt for staff follow-up. */ }
     return { status: "submitted", reference: result.order.reference };
   } catch (error) {
-    if (staged && error instanceof Prisma.PrismaClientKnownRequestError && ["P2002", "P2034"].includes(error.code)) {
+    // A lost commit acknowledgement can also surface as a connection error.
+    if (staged && !(error instanceof OrderError)) {
       try { const existing = await persistedReview(staged); if (existing) return existing; } catch { /* Return safe retry state. */ }
-      return { status: "invalid", message: "Data changed during submission. Retry this submission; no duplicate order will be created." };
+      if (error instanceof Prisma.PrismaClientKnownRequestError && ["P2002", "P2034"].includes(error.code)) {
+        return { status: "invalid", uncertain: true, message: "Data changed during submission. Retry this submission; no duplicate order will be created." };
+      }
+      return { status: "invalid", uncertain: true, message: "We couldn’t confirm whether your order was saved. Retry this submission or contact Big Wicks before placing another order." };
     }
     return { status: "invalid", message: message(error) };
   }

@@ -4,13 +4,14 @@ import { requireCustomer } from "@/lib/auth/authorization";
 import { getAvailableCatalogForCustomer } from "@/lib/catalog/service";
 import { logout } from "@/app/(portal)/login/actions";
 import Catalog from "@/components/catalog/Catalog";
+import { OrderRecovery } from "@/components/orders/OrderRecovery";
 
 export const metadata: Metadata = {
   title: "Wholesale catalog",
   description: "Big Wicks wholesale customer catalog.",
   robots: { index: false, follow: false },
 };
-export const maxDuration = 30;
+export const maxDuration = 120;
 
 export default async function CustomerPortalPage() {
   const { customer, email } = await requireCustomer();
@@ -35,10 +36,10 @@ export default async function CustomerPortalPage() {
       </details>
     </header>
     {catalog.status === "ready" ? <Catalog products={catalog.products} /> :
-      <section aria-labelledby="catalog-unavailable" className="border-l-4 border-(--red) bg-white p-6 sm:p-8">
+      <><OrderRecovery /><section aria-labelledby="catalog-unavailable" className="border-l-4 border-(--red) bg-white p-6 sm:p-8">
         <h2 id="catalog-unavailable" className="font-heading text-2xl font-bold">Catalog temporarily unavailable</h2>
         <p role="status" className="mt-3">{catalog.message}</p>
         <a href="/portal" className="mt-5 inline-flex min-h-12 items-center rounded-sm bg-(--red) px-5 font-semibold text-white hover:bg-(--red-hover)">Try again</a>
-      </section>}
+      </section></>}
   </div>;
 }
