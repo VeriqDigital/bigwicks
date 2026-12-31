@@ -6,6 +6,7 @@ import { categoryIdentity, OnboardingError, readCanonical, skuIdentity, type Row
 
 export const MAX_DOCUMENTS = 1500;
 const MAX_MUTATION_BYTES = 3 * 1024 * 1024;
+const newProductVisibility = { publiclyVisible: false };
 export type Document = { _id: string; _rev: string; _type: "product" | "category"; catalogKey?: string; name?: string; sku?: string; brand?: string; packing?: string; description?: string; available?: boolean; category?: { _type?: string; _ref?: string } };
 export type Target = { projectId: string; dataset: string };
 export type Boundary = { read(): Promise<unknown>; commit(mutations: Mutation[]): Promise<unknown> };
@@ -58,7 +59,8 @@ export function plan(rows: Row[], documents: Document[], target: Target) {
     // A placeholder is for byte-size validation only; never submit this plan
     // until missing categories have actual IDs returned by Sanity and re-read.
     const content = fields(r, categoryId ?? "pending-category-id".padEnd(128, "x"));
-    if (!existing) { mutations.push({ create: { _type: "product", ...content } }); created++; }
+    // Only new documents get the Studio default. Existing visibility belongs to editors.
+    if (!existing) { mutations.push({ create: { _type: "product", ...content, ...newProductVisibility } }); created++; }
     else if (categoryId && Object.entries(content).every(([key, value]) => JSON.stringify(existing[key as keyof Document]) === JSON.stringify(value))) unchanged++;
     else { mutations.push({ patch: { id: existing._id, ifRevisionID: existing._rev, set: content } }); updated++; }
   }
@@ -70,7 +72,7 @@ export function plan(rows: Row[], documents: Document[], target: Target) {
   const categoryMutations: Mutation[] = newCategories.map((c) => ({ create: { _type: "category", name: c.name } }));
   if (documents.length + newCategories.length + created > MAX_DOCUMENTS) throw new OnboardingError("Import would exceed the 1,500-document onboarding limit; no writes.");
   if (Buffer.byteLength(JSON.stringify([...mutations, ...categoryMutations])) + newCategories.length * 1024 > MAX_MUTATION_BYTES) throw new OnboardingError("Planned mutations exceed 3 MiB; split the source before applying.");
-  const hash = digest({ target, rows: sorted(rows, (r) => r.catalogKey).map(publicRow), newCategories, documents });
+  const hash = digest({ target, rows: sorted(rows, (r) => r.catalogKey).map(publicRow), newCategories, documents, newProductVisibility });
   return { hash, mutations, categoryMutations, newCategories,
     summary: { productsInFile: rows.length, newProducts: created, existingProductsToUpdate: updated, unchangedProducts: unchanged,
       newCategories: newCategories.length, existingCategoriesReused: names.size - newCategories.length,

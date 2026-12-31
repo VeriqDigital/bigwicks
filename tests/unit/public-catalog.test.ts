@@ -111,6 +111,16 @@ it("sitemap contains public products only and never invokes pricing", async () =
   expect(mock.pricing).not.toHaveBeenCalled();
 });
 
+it("distinguishes an empty catalog from an outage and recovers on the next request", async () => {
+  mock.content.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error("FICTIONAL_PROVIDER_SECRET"));
+  const empty = await sitemap();
+  expect(empty).toHaveLength(5);
+  await expect(sitemap()).rejects.toThrow("Public catalog unavailable");
+  expect(await sitemap()).toEqual([...empty, { url: expect.stringMatching(/\/products\/sample$/) }]);
+  expect(mock.content).toHaveBeenCalledTimes(3);
+  expect(mock.pricing).not.toHaveBeenCalled();
+});
+
 it.each([null, { role: "ADMIN" }, { role: "CUSTOMER", customer: { active: false } }])("never calls the price service for ineligible visitors", async (user) => {
   mock.user.mockResolvedValue(user);
   expect(await getVisitorPricing()).toBeNull(); expect(mock.pricing).not.toHaveBeenCalled();

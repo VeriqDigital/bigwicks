@@ -1,6 +1,6 @@
 // Repository-only SEO acceptance: no private env files, credentials or services.
 import assert from 'node:assert/strict';
-import { publicPaths, assertPublicPage } from './assertions.mjs';
+import { publicPaths, assertPublicPage, emptyCatalogFixture } from './assertions.mjs';
 import { spawn, execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync } from 'node:fs';
@@ -44,6 +44,7 @@ for (const directory of renderOnly ? [] : ['node_modules', 'public']) {
   symlinkSync(resolve(root, directory), resolve(stage, directory), 'junction');
 }
 console.log(`SEO source copy: ${stage}`);
+const preload = emptyCatalogFixture(stage, env);
 async function run(args, overrides = {}) {
   console.log(`node ${args.join(' ')}`);
   await new Promise((resolveRun, reject) => {
@@ -61,7 +62,7 @@ if (!renderOnly) {
   await run(['node_modules/next/dist/bin/next', 'build']);
 }
 
-const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', '0'], {
+const server = spawn(process.execPath, [...preload, 'node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', '0'], {
   cwd: stage, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
 });
 let browser;

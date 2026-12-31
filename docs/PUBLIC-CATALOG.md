@@ -1,4 +1,4 @@
-# Public catalog — PR #32 corrections
+# Public catalog
 
 No production content, prices, accounts, orders or templates were changed. Public routes remain `/products` and `/products/[slug]`.
 
@@ -17,7 +17,18 @@ New Sanity boolean `publiclyVisible` controls public catalog listings, detail pa
 
 **Rollout default:** existing published products with a missing/null public flag remain publicly visible, independently of `available`. This avoids an empty legacy catalog without a mandatory backfill or production write. Explicit `false` hides content; malformed non-boolean values fail closed. New Studio products start with both flags explicitly `false`. Studio requires an explicit public choice when publishing edits to legacy documents.
 
-Legacy wholesale-unavailable products can therefore appear publicly. Staff should review published products and explicitly hide anything unsuitable for the public website. API/import writers should explicitly set the new field for new content; omission uses the legacy compatibility default. No importer was changed or executed, no Excel-only products were created, and no SQL migration is required.
+The [onboarding importer](ONBOARDING.md) now sets `publiclyVisible: false` on new products, regardless of wholesale availability. Updates preserve existing public choices, including missing/null values. Legacy products can therefore appear publicly even when wholesale ordering is disabled. Staff should review those documents individually before publication. API writers must set the flag explicitly on new products.
+
+## Catalog outages and keyboard navigation
+
+A failed product detail request shows **Try again**. The button requests fresh
+server-rendered data and remains available after repeated failures. A failed
+catalog read makes `/sitemap.xml` return HTTP 500. A successful empty read
+returns the five fixed URLs. A later successful request includes all eligible
+product details again. See the [SEO contract](SEO.md#public-routes-and-intent).
+
+Tab moves focus through the catalog links. A red outline inside the card,
+including the image frame, marks the focused link. Enter opens its detail page.
 
 ## Curated homepage cards
 
@@ -41,7 +52,7 @@ Missing slugs retain catalog-key URLs; old key bookmarks redirect to the canonic
 
 Videos retain the normalized YouTube/Vimeo allowlist, fixed HTTPS embeds, descriptive titles, lazy loading and sandboxing. No arbitrary HTML, autoplay, hosting/transcoding, new dependencies or new environment variables.
 
-## Exact correction files
+## Historical PR #32 correction files
 
 - `app/products/[slug]/page.tsx`
 - `components/catalog/Catalog.tsx`
