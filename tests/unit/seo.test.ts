@@ -6,6 +6,7 @@ import { metadata as home } from "../../app/page";
 import { metadata as contact } from "../../app/contact/page";
 import { metadata as newBuffalo } from "../../app/fireworks-near-new-buffalo-mi/page";
 import { metadata as wholesale } from "../../app/wholesale/page";
+import { metadata as products } from "../../app/products/page";
 import { publicRoutes, storefrontImage } from "../../config/seo";
 import { storeJsonLd, websiteJsonLd, pageJsonLd, serializeJsonLd } from "../../config/structured-data";
 import { siteConfig, navigation } from "../../config/site";
@@ -16,15 +17,16 @@ import nextConfig from "../../next.config";
 
 // Metadata imports must not initialize contact delivery or private services.
 vi.mock("@/components/contact/ContactForm", () => ({ default: () => null }));
+vi.mock("@/lib/catalog/visitor", () => ({ getVisitorPricing: vi.fn() }));
 vi.mock("@/lib/catalog/public", () => ({ getPublicCatalog: async () => ({ status: "ready", products: [] }) }));
 
 afterEach(() => vi.unstubAllEnvs());
 
-it("declares four unique public titles, descriptions, canonicals and matching social metadata", () => {
-  const pages = [home, contact, newBuffalo, wholesale];
+it("declares five unique public titles, descriptions, canonicals and matching social metadata", () => {
+  const pages = [home, contact, newBuffalo, wholesale, products];
   expect(publicRoutes).toEqual(["/", "/contact", "/fireworks-near-new-buffalo-mi", "/wholesale", "/products"]);
-  expect(new Set(pages.map(page => JSON.stringify(page.title))).size).toBe(4);
-  expect(new Set(pages.map(page => page.description)).size).toBe(4);
+  expect(new Set(pages.map(page => JSON.stringify(page.title))).size).toBe(5);
+  expect(new Set(pages.map(page => page.description)).size).toBe(5);
   pages.forEach((page, index) => {
     expect(page.alternates).toEqual({ canonical: publicRoutes[index] });
     expect(page.title).toEqual({ absolute: expect.any(String) });
@@ -37,7 +39,7 @@ it("declares four unique public titles, descriptions, canonicals and matching so
 });
 
 it.each(["https://www.example.test", "https://www.example.test/", "https://alternate.example.test"])(
-  "uses the configured origin %s for exactly four URL-only public entries and robots",
+  "uses the configured origin %s for five fixed URL-only public entries and robots with an empty catalog",
   async (origin) => {
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", origin);
     expect(getSiteUrl().href).toBe(new URL(origin).href);

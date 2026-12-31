@@ -105,6 +105,15 @@ async function main() {
     }
     await postgres.createDatabase("big_wicks_auth_test");
     if (!resumeBrowsers) await run(["node_modules/prisma/build/index.js", "generate"]);
+    if (process.argv.includes("--runtime-permissions")) {
+      const { prepareRuntime } = await import("./runtime-permissions");
+      env.DATABASE_URL = await prepareRuntime(postgres, port, env.SEED_ADMIN_PASSWORD, async (operatorUrl) => {
+        env.DATABASE_URL = operatorUrl;
+        await run(["node_modules/prisma/build/index.js", "migrate", "deploy"]);
+      });
+      await run(["node_modules/vitest/vitest.mjs", "run", "--config", "tests/runtime-permissions.config.ts"]);
+      return;
+    }
     await run(["node_modules/prisma/build/index.js", "migrate", "deploy"]);
     await run(["--conditions=react-server", "--import", "tsx", "prisma/seed.ts"]);
     if (!resumeBrowsers) {

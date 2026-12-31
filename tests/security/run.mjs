@@ -23,6 +23,7 @@ const commands = {
   build: ['node_modules/next/dist/bin/next', 'build'],
   typecheck: ['node_modules/typescript/bin/tsc', '--noEmit', '--incremental', 'false'],
   integration: ['--import', 'tsx', 'tests/run-integration.ts'],
+  'runtime-permissions': ['--conditions=react-server', '--import', 'tsx', 'tests/run-integration.ts', '--runtime-permissions'],
   browsers: ['--import', 'tsx', 'tests/run-integration.ts', '--resume-isolated-browser-checks'],
   orders: ['--import', 'tsx', 'tests/security/focused.ts', '--orders'],
   unit: ['node_modules/vitest/vitest.mjs', 'run'],
@@ -33,7 +34,7 @@ const commands = {
   'invitations-browser': ['--import', 'tsx', 'tests/security/focused.ts', '--invitations', '--browser-only'],
 };
 const command = commands[process.argv[2]];
-if (!command) throw new Error('Choose lint, typecheck, integration, unit, contact, revocation/invitations [--database], or browsers/orders/focused/invitations-browser with an existing isolated build directory.');
+if (!command) throw new Error('Choose lint, typecheck, integration, runtime-permissions, unit, contact, revocation/invitations [--database], or browsers/orders/focused/invitations-browser with an existing isolated build directory.');
 // Native build tools also see a source directory with NO private env files.
 mkdirSync('.test-runtime', { recursive: true });
 const stage = mkdtempSync(resolve('.test-runtime/security-source-'));

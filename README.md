@@ -4,6 +4,12 @@ Website and customer-ordering project for Big Wicks Fireworks LLC in La Porte, I
 
 ## Current status
 
+The [launch runbook](docs/LAUNCH-RUNBOOK.md) governs deployment. The current
+schema has seven migrations, including order sheets. Verify the [runtime role](docs/PRODUCTION-CONFIGURATION.md#database-roles)
+on disposable PostgreSQL with `node tests/security/run.mjs runtime-permissions`.
+The [sitemap](docs/SEO.md#public-routes-and-intent) includes five fixed routes
+and the eligible [public product pages](docs/PUBLIC-CATALOG.md).
+
 Staff Excel exports are implemented at `/admin/order-sheets`: reviewed tier-specific
 template versions, snapshot-pinned order exports, existing staff email attachments,
 protected downloads and manual generation recovery. See [Order sheets](docs/ORDER-SHEETS.md)
@@ -20,7 +26,7 @@ Earlier milestone summaries below retain their original scope.
 Milestones through **7B / PR #20** are merged. Milestone 7A records the
 [production readiness audit](docs/PRODUCTION-READINESS.md) and the authoritative
 [launch/rollback runbook](docs/LAUNCH-RUNBOOK.md). Milestone 7B closes CODE-01:
-explicit homepage canonical, root/contact-only sitemap and robots reference, using
+explicit homepage canonical, sitemap and robots reference, using
 `NEXT_PUBLIC_SITE_URL`. Focused tests and isolated production build/render checks
 pass. Verdict: **A. CODE READY — BLOCKED ON CLIENT/PRODUCTION CONFIG**. Production
 bootstrap/configuration, client data and live verification remain open; this is
@@ -107,7 +113,7 @@ npm run build
 The project combines two distinct jobs:
 
 1. A public retail marketing site that helps local shoppers discover Big Wicks, understand the selection, and visit/contact the store.
-2. A private customer portal for approved business/wholesale customers if the client selects that option.
+2. A private customer portal for approved business/wholesale customers with tier pricing and website order requests.
 
 The authorized Milestone 4A managed-ordering flow is:
 
