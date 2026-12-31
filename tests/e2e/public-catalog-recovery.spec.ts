@@ -16,7 +16,13 @@ test("Try again requests fresh product data after a second failure and after rec
   await content({ fail: true });
   await page.goto(detail);
   const retry = page.getByRole("button", { name: "Try again" });
-  await expect(retry).toBeVisible();
+
+  async function expectUnavailable() {
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Product details are temporarily unavailable.");
+    await expect(retry).toBeVisible();
+    await expect(retry).toBeEnabled();
+    expect(await page.content()).not.toContain("FICTIONAL_PROVIDER_SECRET");
+  }
 
   async function tryAgain() {
     const response = page.waitForResponse(r => new URL(r.url()).pathname === detail);
@@ -24,14 +30,15 @@ test("Try again requests fresh product data after a second failure and after rec
     await response;
   }
 
+  await expectUnavailable();
   await tryAgain();
-  await expect(retry).toBeVisible();
-  await expect(page.getByText("FICTIONAL_PROVIDER_SECRET")).toHaveCount(0);
+  await expectUnavailable();
   await content({ products: [product] });
   await tryAgain();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(product.name);
   await expect(retry).toHaveCount(0);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", new RegExp(`${detail}$`));
+  expect(await page.content()).not.toContain("FICTIONAL_PROVIDER_SECRET");
 });
 
 test("the sitemap fails during an outage and recovers the complete public URL set", async ({ request }) => {
