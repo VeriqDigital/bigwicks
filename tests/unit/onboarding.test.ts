@@ -5,6 +5,8 @@ import type { Mutation } from "@sanity/client";
 import { canonicalCsv, headers, MAX_BYTES, MAX_RECORD, prepare, readCanonical, type Row } from "../../scripts/onboarding/csv";
 import { authorizeApply, importCatalog, plan, snapshot, type Boundary, type Document } from "../../scripts/onboarding/plan";
 import { csvHeaders, parsePricingCsv } from "@/lib/pricing/csv";
+import { normalizeCatalogContent } from "@/lib/catalog/normalize";
+import { publicCatalogProducts } from "@/lib/catalog/public-products";
 
 const key = (n = 1) => `be000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const row = (change: Partial<Row> = {}): Row => ({ catalogKey: key(), sku: "FICTIONAL-A", name: "Fictional product", category: "Fictional category", brand: "", packing: "", description: "", available: true, prices: { "price:1:Tier 1": "19.99", "price:2:Tier 2": null }, ...change });
@@ -90,6 +92,36 @@ async function apply(input: Uint8Array, store: ReturnType<typeof memory>) {
   return importCatalog(input, target, { applyHash: preview.hash, confirm: "testonly/test" }, env, store.boundary, () => {});
 }
 describe("isolated Sanity boundary", () => {
+  it.each([true, false])("creates a hidden product independently of wholesale availability %s", async (available) => {
+    const store = memory([category()]);
+    const input = bytes(row({ available }));
+    await apply(input, store);
+    const catalog = normalizeCatalogContent(store.documents().filter(d => d._type === "product"));
+    expect(catalog.products).toMatchObject([{ catalogKey: key(), available, publiclyVisible: false }]);
+    expect(publicCatalogProducts(catalog)).toEqual([]);
+    expect(store.documents().find(d => d._type === "product")).toHaveProperty("publiclyVisible", false);
+    await apply(input, store);
+    expect(store.commits).toHaveLength(1);
+  });
+
+  it.each([
+    [true, true], [true, false], [false, true], [false, false], [null, false], [undefined, false],
+  ] as const)("preserves existing public visibility %s when wholesale availability becomes %s", async (publiclyVisible, available) => {
+    const original = { ...product(), ...(publiclyVisible === undefined ? {} : { publiclyVisible }) };
+    const store = memory([category(), original]);
+    await apply(bytes(row({ name: "Renamed product", available })), store);
+    const updated = store.documents().find(d => d._id === original._id)!;
+    expect(updated).toMatchObject({ catalogKey: key(), name: "Renamed product", available });
+    expect(Object.hasOwn(updated, "publiclyVisible")).toBe(publiclyVisible !== undefined);
+    if (publiclyVisible !== undefined) expect(updated).toHaveProperty("publiclyVisible", publiclyVisible);
+    const catalog = normalizeCatalogContent([updated]);
+    expect(catalog.products[0].available).toBe(available);
+    expect(publicCatalogProducts(catalog).map(p => p.catalogKey)).toEqual(publiclyVisible === false ? [] : [key()]);
+    const mutation = store.commits[0].find(m => "patch" in m && "id" in m.patch && m.patch.id === original._id);
+    expect(mutation).toMatchObject({ patch: { ifRevisionID: original._rev } });
+    expect(mutation).not.toHaveProperty("patch.set.publiclyVisible");
+  });
+
   it("dry-runs with zero writes; creates categories then products atomically; repeated resolved import is a no-op", async () => {
     vi.stubGlobal("fetch", () => { throw new Error("Real network forbidden"); });
     const m = memory(); const input = bytes(row(), row({ catalogKey: key(2), sku: "FICTIONAL-B", category: "fictional category" }));

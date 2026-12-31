@@ -1,4 +1,15 @@
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+// The five-URL sitemap requires a successful, empty catalog response.
+export function emptyCatalogFixture(stage, env) {
+  env.NEXT_PUBLIC_SANITY_PROJECT_ID = 'testonly';
+  env.NEXT_PUBLIC_SANITY_DATASET = 'test';
+  env.TEST_CATALOG_CONTENT_FILE = resolve(stage, 'empty-catalog.json');
+  writeFileSync(env.TEST_CATALOG_CONTENT_FILE, JSON.stringify({ products: [] }));
+  return ['--import', './tests/catalog-interceptor.mjs'];
+}
 
 // Deliberately independent of the implementation's sitemap list.
 export const publicPaths = ['/', '/contact', '/fireworks-near-new-buffalo-mi', '/wholesale', '/products'];

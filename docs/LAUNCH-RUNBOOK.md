@@ -426,10 +426,11 @@ artifact supplied and backed up; one import operator, other catalog edits paused
 | 3.2 Obtain full dataset backup/export before import. Inspect full content for private fields, drafts/releases or unrelated data. | READ remote + LOCAL backup | Empty or exactly reconciled target; restore path verified. | Unexpected content: stop. Importer preserves unrelated fields and is not a sanitizing export tool. |
 | 3.3 Inject full-read scoped operator token into SANITY_API_WRITE_TOKEN. Clear nonproduction designation for this process; keep ALLOW_PRODUCTION_CATALOG_IMPORT false. Run dry-run below. | READ only | Correct PROJECT/DATASET, `productionGuarded: true`, productsInFile 302, errors 0; empty target: newProducts 302, newCategories 17. Record hash, counts and file checksum. | Wrong target/guard/count, errors or draft/revision conflict: no apply. Correct/review and dry-run again. |
 | 3.4 After separate final plan approval, use scoped write token and set operator-only ALLOW_PRODUCTION_CATALOG_IMPORT exactly true; run exact hash/confirm/flag apply below. | **WRITE Sanity** | `applied: true`; product transaction sent for new import. Categories commit first then products. | Any uncertain outcome: do not blindly retry; inspect target and produce new dry-run. Recovery D. |
-| 3.5 Immediately disarm production apply env and remove write capability; rerun same-file dry-run with full-read credential. | READ verification; credential cleanup | 302 unchanged / 0 new / 0 updates / 0 errors; correct target. Independently verify 302 products/17 categories and zero available. | Mismatch: hold public exposure and investigate before prices/customer access. |
+| 3.5 Immediately disarm production apply env and remove write capability; rerun same-file dry-run with full-read credential. | READ verification; credential cleanup | 302 unchanged / 0 new / 0 updates / 0 errors; correct target. Independently verify 302 products/17 categories and zero available. Verify each newly imported product has `publiclyVisible=false`. | Mismatch: hold public exposure and investigate before prices/customer access. |
 
 Reconcile the approved public listing and slug set separately from wholesale
-availability. Missing/null `publiclyVisible` defaults to visible even when
+availability. New imports start with `publiclyVisible=false`. Existing flags
+are preserved. Missing/null legacy flags default to visible even when
 `available=false`. Review explicit public exclusions and exposed fields including
 packing before publication. See [public catalog](PUBLIC-CATALOG.md).
 
@@ -716,11 +717,13 @@ the incident owner determines necessary notifications. This runbook authorizes n
   handoff. Approved tier templates or snapshot fallback verified. Confirm Excel
   download and attachment match, and staff can recover a failed export without resending.
 - [ ] Staff can reconcile PENDING/FAILED notifications independently of Excel recovery.
-- [ ] Public visibility and canonical slugs independently approved. Compare the
+- [ ] Public visibility and canonical slugs independently approved. Confirm new
+  imports start hidden and review missing legacy flags individually. Compare the
   live sitemap against exactly `/`, `/contact`, `/fireworks-near-new-buffalo-mi`,
   `/wholesale`, `/products` and one URL per eligible public product. Verify
   HTTPS canonicals, OG and robots reference. Exclude redirects, filters and
-  private routes. Check Preview protection/noindex and private/admin/Studio access.
+  private routes. A catalog outage must fail the sitemap request. Recheck the
+  complete set after recovery. Check Preview protection/noindex and private/admin/Studio access.
 - [ ] Phone/tablet/desktop critical paths and real assets checked on deployed candidate.
 - [ ] Monitoring staff present, rollback candidate/data recovery ready, go/no-go signed.
 

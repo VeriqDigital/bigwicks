@@ -41,6 +41,9 @@
 .product-video h2 { font-family: var(--font-roboto-condensed); font-size: 2rem; font-weight: 700; margin-bottom: 20px; }
 .product-video iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; background: #151517; }
 .product-pages :is(a, button, input, select):focus-visible { outline: 3px solid var(--red); outline-offset: 4px; }
+/* The card clips outer outlines and the positioned image paints over the inset ring. */
+.product-pages .product-card-link:focus-visible { outline-offset: -3px; }
+.product-pages .product-card-link:focus-visible .product-image { border-color: var(--red); }
 @media (max-width: 1023px) { .public-product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 639px) {
   .product-pages { padding-block: 32px 48px; }

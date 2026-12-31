@@ -30,8 +30,11 @@ Missing/null `publiclyVisible` defaults to visible. Exclude explicit false,
 malformed visibility, invalid content, invalid or conflicting slugs and
 ambiguous keys. An absent slug uses the catalog key. A distinct valid slug
 is canonical and the key URL redirects. Wholesale availability and tier prices
-do not determine inclusion. An unavailable catalog yields only the five fixed
-URLs. Investigate that result if the approved catalog contains eligible products.
+do not determine inclusion. A successful read with no eligible products yields
+only the five fixed URLs. If the catalog is unavailable, the sitemap request
+fails with HTTP 500 instead of returning partial XML. The next request reads
+fresh content. Check the catalog configuration and provider status if the
+failure persists, then verify the complete URL set after recovery.
 
 Exclude redirects (including `/about` and `/services`), filters, fragments,
 API, private and utility routes. `app/robots.ts` retains every existing disallow and
@@ -154,7 +157,10 @@ for this SEO milestone.
 
 Use Node 24. Both runners copy tracked and non-ignored new source into an ignored
 isolated directory without `.env*`, use fictional canonical configuration and an
-unreachable loopback database, and block external traffic. No real accounts, mail,
+unreachable loopback database, and block external traffic. They intercept the
+catalog read with a successful empty fixture to verify the five fixed URLs.
+The [catalog browser tests](../tests/e2e/public-catalog-recovery.spec.ts)
+also cover populated, unavailable, empty and recovered responses. No real accounts, mail,
 database reads/writes, Rich Results requests or provider changes occur.
 
 ```text
@@ -200,6 +206,7 @@ After client sign-off and a separately authorized deployment:
   (`/`, `/contact`, `/fireworks-near-new-buffalo-mi`, `/wholesale`, `/products`)
   and the independently reviewed eligible published product slug set.
   Check for duplicates, missing pages, private URLs, filters and redirect aliases.
+  A failed response blocks sign-off until a fresh request returns the complete set.
 - [ ] Check a visible product, a hidden product and a key redirect where applicable.
   Confirm public access separately from wholesale availability.
 - [ ] Check public 200/index-follow/canonicals, robots sitemap reference and private noindex.

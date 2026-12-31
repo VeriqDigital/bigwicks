@@ -244,6 +244,14 @@ files across product rows if the bounded preview cannot be generated.
    exact target, whether production safeguards apply, counts and a plan hash.
    It never prints full rows or prices. Inspect the resolved file and plan together.
 
+   New Sanity products start with `publiclyVisible: false` regardless of the
+   CSV's wholesale `available` value. Updates match the permanent catalog key
+   and preserve the existing document ID and public visibility, including
+   missing/null legacy flags. Those legacy products may still appear publicly.
+   Review them individually in Studio. Public visibility is outside the CSV
+   contract. The plan hash includes the new-product default, so regenerate
+   any dry-run plan prepared before this change.
+
    After review, apply that exact plan:
 
    ```text
