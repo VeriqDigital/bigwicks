@@ -5,8 +5,9 @@ Prepared **2026-09-08**, baseline `1129cbf` (PR #18). Use with
 release sequence**, superseding older illustrative launch orders in project docs.
 
 **Current verdict: A. CODE READY — BLOCKED ON CLIENT/PRODUCTION CONFIG.** Milestone
-7B (baseline `adb8fd1`, merged PR #19) closes CODE-01 with verified homepage/contact
-canonicals, the two-page sitemap and robots reference. Production configuration,
+7B closed CODE-01 for the public pages at that time. Use the current
+[SEO contract](SEO.md#public-routes-and-intent), [migration inventory](PRODUCTION-READINESS.md#8-database-and-migration-readiness)
+and [role matrix](PRODUCTION-CONFIGURATION.md#database-roles). Production configuration,
 bootstrap execution, client data and live smoke evidence remain outstanding. This
 is not public-launch approval or permission to perform any production operation.
 Milestone 7C (baseline `6f0d880`, merged PR #20) completes OPS-01 tooling and
@@ -71,14 +72,14 @@ through PR #18; preserved resolved mapping custodian identified.
 
 | Step / action | Mutation | Expected result and verification | STOP / recovery |
 | --- | --- | --- | --- |
-| 0.1 Include the 7B CODE-01 completion patch in the reviewed release candidate: homepage canonical, `/` + `/contact` sitemap, robots reference. Repository verification passed; Preview protection/noindex stays a live hosting gate. | LOCAL checks; later merge/deploy separately approved | `node tests/seo/verify.mjs` verifies lint/typecheck/focused tests/build/render with a fictional HTTPS origin and no service credentials. Repeat final-domain output verification in phase 4. | Wrong origin, all-site production noindex or private sitemap route: fix before release. Code revert affects code only. |
+| 0.1 Verify the five fixed routes, eligible product pages and robots. Confirm Preview protection/noindex separately. | LOCAL checks; later merge/deploy separately approved | Run the focused checks below. Repeat against the approved public catalog and final domain in phase 4. | Wrong origin, all-site production noindex or private sitemap route: fix before release. Code revert affects code only. |
 | 0.2 Obtain missing pricing/customer/availability/domain/recipient/public-copy decisions from readiness section 4. Agree complete or explicitly narrowed launch assortment/cohort. | None | Written independent tier prices, exact customer tiers and availability matrix; staff approves neutral/current currency wording or supplies final wording for a reviewed patch. | No implicit approval of 22 blank prices, empty Tier 1 catalog, fixture customer or guessed business fact. Hold dependent phases. |
 | 0.3 Inventory and back up original resolved 302-product mapping, approved exclusions and W515B/W515BC resolution; compare artifact checksum with custodian's approved copy. | LOCAL private copy | 302 distinct existing UUIDv4 keys, 17 approved category names, all false, correct brand/packing, no Unit Cost; verified restore of the same mapping bytes. | Missing mapping or changed/blank keys: STOP. Retrieve original, never remap the raw workbook to regenerate keys. |
-| 0.4 Include/review the 7C `db:bootstrap` tooling and its isolated rehearsal evidence. | LOCAL isolated test DB only | OPS-01 tooling/rehearsal complete: `node tests/bootstrap/run.mjs`, guarded dry-run/apply, concurrency/rollback and secret-output checks. Windows hidden-prompt smoke passed. | Production execution remains separately authorized, with confirmed target/ADMIN, backups, permissions and reviewed dry-run. Never improvise seed or repair partial state. |
-| 0.5 Recheck release advisory inventory and candidate tests. | LOCAL + public advisory READ | No reachable critical/high runtime regression; exact committed lock and Node 24.x candidate. | Stop on credible regression; bounded patch/recheck, never `npm audit fix --force`. |
+| 0.4 Check all seven migrations, restricted permissions and the 7C `db:bootstrap` tooling and its isolated rehearsal evidence. | LOCAL isolated test DB only | Run `node tests/security/run.mjs runtime-permissions` and review OPS-01 evidence from `node tests/bootstrap/run.mjs`, guarded dry-run/apply, concurrency/rollback and secret-output checks. Windows hidden-prompt smoke passed. | Production execution remains separately authorized, with confirmed target/ADMIN, backups, permissions and reviewed dry-run. Never improvise seed or repair partial state. |
+| 0.5 Recheck release advisory inventory and candidate tests using the [F01 release checks](DEPENDENCY-SECURITY.md#release-checks). | LOCAL + public advisory READ | No reachable critical/high runtime regression; exact committed lock and Node 24.x candidate. | Stop on credible regression; bounded patch/recheck, never `npm audit fix --force`. |
 | 0.6 Rehearse restore and first-day manual order/invitation recovery with isolated fictional data. | LOCAL or explicitly authorized isolated service | Named owners can recover artifacts/DB and reconcile saved orders without duplicate sends. | No tested restore or staff coverage: hold production writes/customer release. |
 
-Commands available now for source/public verification (no application remote access):
+For an authorized release review, verify the source and current public advisories:
 
 ```text
 git status --short
@@ -92,9 +93,19 @@ node tests/security/run.mjs unit tests/unit/onboarding.test.ts tests/unit/onboar
 git diff --check
 ```
 
-For the focused 7B SEO acceptance checks, run `node tests/seo/verify.mjs`.
-It creates an isolated source copy, generates Prisma/Next types, runs the nine SEO
-tests, lint/typecheck, a local production build and Chromium/HTTP route checks with
+Run the focused local checks on isolated source copies:
+
+```text
+node tests/security/run.mjs runtime-permissions
+node tests/security/run.mjs unit tests/unit/seo.test.ts tests/unit/public-catalog.test.ts tests/unit/bootstrap.test.ts
+node tests/security/run.mjs lint
+node tests/security/run.mjs typecheck
+```
+
+The permissions suite migrates and bootstraps a fresh loopback database with a
+separate owner, applies the reviewed grants and tests application workflows and
+denied operations using only the runtime login. For rendered acceptance,
+`node tests/seo/verify.mjs` checks the five fixed routes in a local build with
 `NEXT_PUBLIC_SITE_URL=https://www.example.test`. It copies no private environment
 files and uses no private service credentials. Local font stubs and blocked external
 embeds mean this does not approve production fonts/assets or real hosting behavior.
@@ -103,7 +114,7 @@ The isolated wrapper strips private env files, blocks external application traff
 and uses fictional configuration. The typecheck command generates Prisma and Next
 types. These are not production smoke checks. Future application changes need
 applicable production-build/browser checks; no need to repeat unrelated large
-security suites for documentation-only 7A or the bounded 7B SEO patch. Ordinary `npm run build`
+security suites for documentation-only changes. Ordinary `npm run build`
 loads local environment and downloads fonts; run only in a deliberately configured
 build context. Do not use a prior audit build with test preloads as a release artifact.
 
@@ -148,10 +159,18 @@ authorized; phase 0.4 reviewed provisioning procedure ready. No seed commands.
 | Step / action | Mutation | Expected result and verification | STOP / recovery |
 | --- | --- | --- | --- |
 | 2.1 Take provider restore point/pre-migration backup. Inspect target in console and record database/schema/role identity without credentials. | READ + backup operation | Fresh restore-point ID/time, authorized operator and matching target. | Cannot restore/target ambiguous: STOP before migration. |
-| 2.2 Run `npm run db:generate`, then `npm run db:deploy` in the dedicated operator process. | LOCAL generation; **WRITE SQL schema** | All six known migration IDs apply successfully, command exit 0. No customers/tier/price/order fixtures appear. | Any error: stop; inspect `_prisma_migrations` and partial DDL. Do not run migrate dev/reset/seed or blindly resolve history. Recovery C below. |
-| 2.3 Run `npx --no-install prisma migrate status`; inspect schema constraints/indexes and migration rows in a read-only console. | READ SQL | All six finished, no unresolved failed migration, current schema matches readiness section 8. | Pending/failed/missing/custom-check drift: investigate; status alone does not prove no drift. |
+| 2.2 Run `npm run db:generate`, then `npm run db:deploy` in the dedicated operator process. | LOCAL generation; **WRITE SQL schema** | All seven known migration IDs apply successfully, command exit 0. No customers/tier/price/order fixtures appear. | Any error: stop; inspect `_prisma_migrations` and partial DDL. Do not run migrate dev/reset/seed or blindly resolve history. Recovery C below. |
+| 2.3 Run `npx --no-install prisma migrate status`; inspect schema constraints/indexes and migration rows in a read-only console. | READ SQL | All seven finished, no unresolved failures. Check 12 app tables, six enums, indexes, constraints, two enabled triggers and absence of sequences against readiness section 8. Verify all four Excel tables are empty before initial bootstrap. | Pending/failed/missing/custom-check drift: investigate; status alone does not prove no drift. |
 | 2.4 Execute only the signed create-only tier/initial-ADMIN procedure described below, once. | **WRITE SQL** | Exactly the approved tiers and one authorized ADMIN with secure hash; zero Customer rows from bootstrap; zero AccountTokens/mail. | Conflicts/nonempty unexpected state/unknown admin: no overwrite, stop. Transaction rollback or investigate committed result before retry. |
-| 2.5 Independently review bootstrap result and runtime-role access; securely transfer administrator credential to its owner. | READ / secure credential handoff | Active ADMIN, no Customer relation, correct normalized email, sessionVersion 0, password hash present; Tier 1 rank 1 / Tier 2 rank 2 (if approved unchanged). | Never output hash/password. Correct wrong bootstrap through reviewed procedure/recovery, not public reset or seed. |
+| 2.5 Independently review bootstrap result; securely transfer administrator credential to its owner. | READ / secure credential handoff | Active ADMIN, no Customer relation, correct normalized email, sessionVersion 0, password hash present; Tier 1 rank 1 / Tier 2 rank 2 (if approved unchanged). | Never output hash/password. Correct wrong bootstrap through reviewed procedure/recovery, not public reset or seed. |
+| 2.6 DBA applies the reviewed [grant script](runtime-grants.sql) to the approved fresh login after migration, with separate authorization. Verify [R1](PRODUCTION-CONFIGURATION.md#database-roles) including PUBLIC, membership, ownership and default ACLs. | **WRITE grants** + READ verification | Exact effective permissions, runtime TLS and identity verified. Disable temporary operator access under the ownership policy. | Stop on missing or excess rights, operator membership, DDL or migration-history access. Use catalog inspection in production. Run denial probes only on the disposable cluster. |
+
+For R1, compare the effective rights in the [schema test](../tests/runtime-permissions/schema.test.ts)
+with the production catalog under the verified runtime identity. Use only its
+read-only catalog queries, substituting the approved identities and checking
+privilege names against the installed PostgreSQL version. Verify no additional
+column grants, grant options, schema ownership or inherited operator privileges.
+Record the comparison privately before enabling the application.
 
 Migration commands, **future authorized Production operations only**:
 
@@ -162,7 +181,7 @@ npx --no-install prisma migrate status
 ```
 
 Read-only verification SQL (execute in the verified Production console; outputs
-contain counts/schema identifiers only):
+keep account and role evidence in the private ledger):
 
 ```sql
 SELECT migration_name, finished_at IS NOT NULL AS finished,
@@ -178,6 +197,22 @@ WHERE schemaname = 'public' ORDER BY tablename, indexname;
 SELECT conrelid::regclass AS table_name, conname, pg_get_constraintdef(oid)
 FROM pg_constraint WHERE connamespace = 'public'::regnamespace
 ORDER BY conrelid::regclass::text, conname;
+
+SELECT t.typname, array_agg(e.enumlabel ORDER BY e.enumsortorder) AS labels
+FROM pg_type t JOIN pg_enum e ON t.oid = e.enumtypid
+WHERE t.typnamespace = 'public'::regnamespace GROUP BY t.typname ORDER BY t.typname;
+
+SELECT relname FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'S';
+
+SELECT tgrelid::regclass AS table_name, tgname, tgenabled, pg_get_triggerdef(oid)
+FROM pg_trigger WHERE NOT tgisinternal AND tgrelid IN (
+  SELECT oid FROM pg_class WHERE relnamespace = 'public'::regnamespace
+) ORDER BY tgname;
+
+SELECT (SELECT count(*) FROM "OrderSheetVersion") AS versions,
+       (SELECT count(*) FROM "OrderSheetActive") AS pointers,
+       (SELECT count(*) FROM "OrderSheetDraft") AS drafts,
+       (SELECT count(*) FROM "OrderExport") AS exports;
 
 SELECT "rank", "name" FROM "PricingTier" ORDER BY "rank";
 SELECT "role", "active", COUNT(*) FROM "User" GROUP BY "role", "active";
@@ -266,8 +301,9 @@ terminal mode. No DB transaction is held while awaiting input. Hashing uses only
 the central `lib/auth/password.ts` Argon2id helper before the write transaction.
 See [Node 24 TTY behavior](https://nodejs.org/docs/latest-v24.x/api/tty.html).
 
-Inspection runs in a read-only repeatable-read transaction. All eight application
-tables and migration history must be accessible; the six checked-in migrations must be finished, without
+Inspection runs in a read-only repeatable-read transaction. The eight tables
+listed in the lock set below and migration history must be accessible. All seven
+checked-in migrations must be finished, without
 failed/rolled-back/extra records, with matching SQL checksums (LF/CRLF equivalents
 accepted). A missing schema/history, unexpected data or drift refuses. This checks
 migration identity and required table/field access, not every possible privileged
@@ -390,7 +426,12 @@ artifact supplied and backed up; one import operator, other catalog edits paused
 | 3.2 Obtain full dataset backup/export before import. Inspect full content for private fields, drafts/releases or unrelated data. | READ remote + LOCAL backup | Empty or exactly reconciled target; restore path verified. | Unexpected content: stop. Importer preserves unrelated fields and is not a sanitizing export tool. |
 | 3.3 Inject full-read scoped operator token into SANITY_API_WRITE_TOKEN. Clear nonproduction designation for this process; keep ALLOW_PRODUCTION_CATALOG_IMPORT false. Run dry-run below. | READ only | Correct PROJECT/DATASET, `productionGuarded: true`, productsInFile 302, errors 0; empty target: newProducts 302, newCategories 17. Record hash, counts and file checksum. | Wrong target/guard/count, errors or draft/revision conflict: no apply. Correct/review and dry-run again. |
 | 3.4 After separate final plan approval, use scoped write token and set operator-only ALLOW_PRODUCTION_CATALOG_IMPORT exactly true; run exact hash/confirm/flag apply below. | **WRITE Sanity** | `applied: true`; product transaction sent for new import. Categories commit first then products. | Any uncertain outcome: do not blindly retry; inspect target and produce new dry-run. Recovery D. |
-| 3.5 Immediately disarm production apply env and remove write capability; rerun same-file dry-run with full-read credential. | READ verification; credential cleanup | 302 unchanged / 0 new / 0 updates / 0 errors; correct target. Independently verify 302 products/17 categories and zero available. | Mismatch: keep all products hidden, investigate before prices/customer access. |
+| 3.5 Immediately disarm production apply env and remove write capability; rerun same-file dry-run with full-read credential. | READ verification; credential cleanup | 302 unchanged / 0 new / 0 updates / 0 errors; correct target. Independently verify 302 products/17 categories and zero available. | Mismatch: hold public exposure and investigate before prices/customer access. |
+
+Reconcile the approved public listing and slug set separately from wholesale
+availability. Missing/null `publiclyVisible` defaults to visible even when
+`available=false`. Review explicit public exclusions and exposed fields including
+packing before publication. See [public catalog](PUBLIC-CATALOG.md).
 
 Use an existing preserved resolved file at the reviewed path; these example names
 must be replaced with its approved filenames. Do not run prepare on a blank-key source.
@@ -442,7 +483,7 @@ the existing public site until these gates can be satisfied.
 | 4.3 Enter exactly the DNS records shown by the current Vercel domain workflow. Preserve existing mail/TXT records. | **WRITE DNS** | Vercel verification and DNS resolution converge; ledger records old/new records and time. | Unexpected service/email impact: recovery H, stop further changes. Never paste guessed IP/CNAME values from this document. |
 | 4.4 Wait for verification and valid HTTPS certificate on canonical and redirect origins. Check protection still limits unfinished candidate. | READ | Trusted certificate, no browser error/redirect loop; HTTP redirects to HTTPS. | TLS/propagation/protection failure: do not invite or expose unfinished production. |
 | 4.5 Verify/update Production AUTH_URL and NEXT_PUBLIC_SITE_URL to exact final HTTPS origin; rebuild/redeploy Production candidate if anything changed. Recheck Sanity credentialed CORS for exact editor origin. | **WRITE config/build** if needed | Both values match approved canonical origin; regenerated metadata and setup/reset links will use final origin. | Preview/localhost/alias mismatch, wrong baked dataset: stop and correct/rebuild (B). |
-| 4.6 Read homepage/contact canonical/OG, sitemap/robots; inspect www/apex redirects. | READ | Public route URLs use canonical HTTPS only; sitemap has `/` and `/contact`, utility paths excluded. Protection may be active, but app's production indexing must be correct for release. | CODE-01 not resolved, wrong host or all-site noindex after protection removal: stop public release. |
+| 4.6 Check public canonical/OG, sitemap/robots; inspect www/apex redirects. | READ | Verify canonical HTTPS URLs for `/`, `/contact`, `/fireworks-near-new-buffalo-mi`, `/wholesale`, `/products` and exactly the eligible public product details. Compare the URL set with the approved published catalog using the [SEO checklist](SEO.md#client-facts-and-manual-post-deploy-checklist). Protection may be active, but app's production indexing must be correct for release. | Unexpected, missing or duplicate sitemap URL, catalog outage, wrong host or all-site noindex after protection removal: stop public release. |
 
 The final domain must work before phase 5 ADMIN login: Auth.js redirects to
 AUTH_URL, so a temporary deployment hostname is not a reliable substitute.
@@ -553,9 +594,10 @@ handling; no external campaign yet. Take a new Sanity backup.
 
 | Step / action | Mutation | Expected result and verification | STOP / recovery |
 | --- | --- | --- | --- |
+| 9.0 Confirm approved template policy per tier. If applicable, use `/admin/order-sheets` to upload, review and activate the approved version. | READ or separately approved **WRITE SQL** | Tier, price column and mapping reviewed. Record active version or approved snapshot fallback. | Hold on invalid workbook, stale preview or wrong tier. Follow [order sheets](ORDER-SHEETS.md). |
 | 9.1 In Studio publish available=true only for the explicitly approved pilot products after verifying prices for each intended tier. | **WRITE Sanity** | Refreshed customer portal shows exactly eligible pilot products and their current tier prices; false/unpriced products absent. | Unexpected key/price/product: set affected availability false in a reviewed change, audit and hold (D/E). |
 | 9.2 Authorized internal CUSTOMER enters case counts, reviews server values, submits one clearly coordinated staff test request. | **WRITE Order + MAIL** | One BW reference, exact cases/prices/totals and immutable product/business snapshots; confirmation renders. Staff knows not to fulfill smoke request. | Unknown outcome: retry **same review**, never create a replacement review. Reconcile by reference/time/company before proceeding. |
-| 9.3 Staff opens `/admin/orders` and reference detail, checks accepted/delivery vs persistence and records offline handling of smoke request. | READ / external staff ledger | One saved order, correct staff recipient; ACTUAL notification status understood. If FAILED/PENDING, saved request can be handed off manually. | Missing order, duplicate unexpected order, wrong recipient/snapshot or inability to reconcile: STOP release. No in-app delete/status-edit exists; retain and annotate smoke reference in staff ledger. |
+| 9.3 Staff opens `/admin/orders` and reference detail, checks accepted/delivery vs persistence and records offline handling of smoke request. | READ / external staff ledger | One saved order, correct staff recipient and actual notification status. Compare pinned version or fallback, download and attachment bytes. Staff can use Generate/retry Excel without another email. If FAILED/PENDING, saved request can be handed off manually. | Missing order, duplicate unexpected order, wrong recipient/snapshot or inability to reconcile: STOP release. No in-app delete/status-edit exists; retain and annotate smoke reference in staff ledger. |
 | 9.4 Verify each intended tier with a separately approved real staff-owned customer context or controlled approved tier change; reset context afterward. Check customer isolation and quantities/review on 390/768/1440 px. | READ / approved tier WRITE only if needed | Correct tier-only prices, no cross-customer confirmation access; no other-tier price payload. Cases and finalization language understood. | Tier/context ambiguity or unavailable pricing: hold affected cohort. Do not fabricate a customer just for testing. |
 | 9.5 Publish remaining approved availability subset, one owner/change window; refresh/audit after publication, archive updated content baseline. | **WRITE Sanity**, READ verification | Enabled set equals signed matrix; valid price for every intended launched tier; optional content omissions documented. | Any unexplained true product/missing price/key mismatch: stop and re-hide affected set, investigate. Never infer from BoxHero stock. |
 
@@ -571,7 +613,7 @@ present and separately authorized public release/invitation timing/cohort.
 | Step / action | Mutation | Expected result and verification | STOP / recovery |
 | --- | --- | --- | --- |
 | 10.1 Complete final checklist below; release owner/data approver sign ledger. | None | Every mandatory box has evidence, not an assumption. | Any unchecked integrity/config/data/operations gate: NO-GO. |
-| 10.2 Release approved Production deployment from temporary protection / switch approved production alias as applicable. | **WRITE hosting** | Public retail `/` and `/contact` usable/indexable over HTTPS; correct canonical/OG/sitemap/robots; protected surfaces remain authenticated/noindex. | Wrong public response, noindex or access exposure: rollback A/B/H as applicable; hold invites. |
+| 10.2 Release approved Production deployment from temporary protection / switch approved production alias as applicable. | **WRITE hosting** | All five fixed routes and eligible product pages usable/indexable over HTTPS. Repeat 4.6 against the final catalog; protected surfaces remain authenticated/noindex. | Wrong public response, noindex or access exposure: rollback A/B/H as applicable; hold invites. |
 | 10.3 In `/admin/customers/invitations`, select only small approved first customer cohort (suggest 3–5), preview every recipient, then confirm. | Preview READ; **MAIL + SQL** | Selected active/passwordless customers only; truthful accepted/stale/not-attempted/unconfirmed rows. Owner confirms actual receipt/setup experience before next cohort. | Any routing/tier/origin/delivery issue: stop additional batches; recovery G. Accepted does not prove delivery. |
 | 10.4 Review outcomes/current candidate list; proceed to remaining approved cohorts, max 25 per batch. | **MAIL + SQL** | Per-batch ledger reconciled, quota/headroom maintained, no automatic full-list send. | Interruption/quota/stale actor/recipient: refresh and review. Never replay spent preview or blindly resend earlier accepted rows. |
 
@@ -602,7 +644,8 @@ private CSV contents, message bodies or unnecessary prices in logs.
   Sanity dataset; Preview can access production SQL/write credentials or real customers.
 - Missing/weak AUTH_SECRET, inconsistent secret across production instances, insecure
   effective origin/cookies, wrong setup/reset host or Preview URL in email.
-- Six migrations not applied/verified; unresolved migration failure/schema drift;
+- Seven migrations not applied/verified, missing effective privileges or elevated
+  runtime access, unresolved migration failure or schema drift;
   no usable pre-mutation backup/restore process; missing reviewed bootstrap procedure.
 - Missing/changed/regenerated catalogKeys, wrong W515B/W515BC decision, unapproved
   exclusions, unexpected true availability, private prices/Unit Cost in public Sanity.
@@ -610,9 +653,9 @@ private CSV contents, message bodies or unnecessary prices in logs.
   approved narrower assortment; unknown customer tier/active flag or fixture customer.
 - Sender domain unverified, order/contact recipient unconfirmed/wrong, unexplained
   email to real customer before campaign approval, failed delivery smoke.
-- Public site mistakenly noindex, wrong canonical host, CODE-01 still open, private
+- Public site mistakenly noindex, incorrect canonical host or sitemap, private
   routes/indexing/cache/access incorrect, unresolved public business facts/claims.
-- Missing staff order coverage, inability to find saved references, unhandled
+- Missing staff order coverage, unusable Excel export/recovery, inability to find saved references, unhandled
   PENDING/FAILED, wrong/duplicate order snapshot, unknown acceptance after failure.
 - Credible reachable critical/high runtime advisory or a regression in auth,
   revocation, invitation concurrency, order integrity or private-data isolation.
@@ -646,15 +689,17 @@ the incident owner determines necessary notifications. This runbook authorizes n
 
 ## Final go/no-go checklist
 
-- [ ] Release commit includes PR #18 fixes and closed CODE-01; appropriate candidate
+- [ ] Release commit includes PR #18 fixes, closed CODE-01 and F01 (PR #35). Focused candidate
   checks pass; current advisory reachability reviewed on launch date.
 - [ ] Domain/business facts/currency/recipients confirmed; no invented claims or values.
 - [ ] Production and Preview DB/Sanity/secret/mail scopes independently verified;
   no operator/seed/test credential in app scope, no real customer data in Preview.
 - [ ] Backup/restore rehearsal, owners, retention and acceptable recovery/data-loss
   windows recorded; permanent mapping and all private artifacts recoverable.
-- [ ] All six SQL migrations and custom constraints verified; approved tiers and
-  initial ADMIN provisioned without seed/fixtures; runtime least privilege/TLS verified.
+- [ ] All seven SQL migrations, 12 application tables, six enums, constraints,
+  indexes and both enabled triggers verified. No sequences. Approved tiers and
+  initial ADMIN provisioned without seed/fixtures. DBA verified exact effective
+  runtime grants, TLS, operator separation and no migration-history access.
 - [ ] 302 intended production product keys and 17 categories reconciled with source;
   exclusions and W515B/W515BC decision preserved; no Unit Cost/private prices in Sanity.
 - [ ] Independently approved prices cover every enabled product in every launched
@@ -667,10 +712,15 @@ the incident owner determines necessary notifications. This runbook authorizes n
   token setup/reset, cache/origin behavior and configured Studio tested.
 - [ ] Contact and setup/reset inbox/Spam/authentication tested with approved internal
   recipients; Resend sender/DNS/quota verified; ORDER_TO_EMAIL confirmed and smoke tested.
-- [ ] Case-based order smoke saved once; correct snapshot/reference and staff handoff;
-  PENDING/FAILED recovery understood, no inventory/payment/final-order promise implied.
-- [ ] Public retail indexable, correct homepage/contact canonical and OG, sitemap/
-  robots correct; Preview protected/noindex, private/admin/Studio noindex and authenticated.
+- [ ] Case-based order smoke saved once with the correct snapshot/reference and staff
+  handoff. Approved tier templates or snapshot fallback verified. Confirm Excel
+  download and attachment match, and staff can recover a failed export without resending.
+- [ ] Staff can reconcile PENDING/FAILED notifications independently of Excel recovery.
+- [ ] Public visibility and canonical slugs independently approved. Compare the
+  live sitemap against exactly `/`, `/contact`, `/fireworks-near-new-buffalo-mi`,
+  `/wholesale`, `/products` and one URL per eligible public product. Verify
+  HTTPS canonicals, OG and robots reference. Exclude redirects, filters and
+  private routes. Check Preview protection/noindex and private/admin/Studio access.
 - [ ] Phone/tablet/desktop critical paths and real assets checked on deployed candidate.
 - [ ] Monitoring staff present, rollback candidate/data recovery ready, go/no-go signed.
 

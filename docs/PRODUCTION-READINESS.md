@@ -1,5 +1,14 @@
 # Milestone 7A — Production readiness
 
+## Current release requirements
+
+The [launch runbook](LAUNCH-RUNBOOK.md#final-gono-go-checklist) governs release.
+The implementation at `c2f2a39` includes F01 (PR #35). Use the [dependency review](DEPENDENCY-SECURITY.md),
+[database roles](PRODUCTION-CONFIGURATION.md#database-roles), [order sheets](ORDER-SHEETS.md)
+and [public SEO contract](SEO.md#public-routes-and-intent) for the current candidate.
+The dated verification results below record their original scope. Section 8 and
+section 18 give the current schema and public URL requirements.
+
 ## Launch handoff — 2026-09-20
 
 **Source review only; no live configuration or launch readiness verified.** GitHub
@@ -70,10 +79,9 @@ Owners below are responsibilities to assign, not evidence that anyone has approv
    pricing and customers, internal smoke, approved availability, signed opening,
    separate invitation cohorts and monitoring. This handoff authorizes none of those actions.
 
-**Remaining documentation drift:** older readiness/runbook text specifies two public
-pages; [current SEO scope](SEO.md#public-routes-and-intent),
-[route allowlist](../config/seo.ts) and [sitemap](../app/sitemap.ts) specify four.
-Use all four for release acceptance. Older proposal/conditional ordering language
+**Historical scope:** the September handoff covered four public pages. The current
+[SEO scope](SEO.md#public-routes-and-intent) includes five fixed pages and all
+eligible public product details. Older proposal/conditional ordering language
 is superseded by the [4A authorization](DECISIONS.md#2026-09-06--milestone-4a-managed-website-ordering).
 The configuration matrix's customer-import “phase 6” reference means runbook **phase 7**.
 These stale passages remain in their original records; they do not reopen scope decisions.
@@ -186,7 +194,7 @@ schema, reader and importer were reviewed. No private `.env` values appear here.
 
 | ID / class | Open item | Gate and evidence required to close |
 | --- | --- | --- |
-| CODE-01 — A. Code — **RESOLVED in 7B** | Homepage canonical `/`; `app/sitemap.ts` contains only `/` and `/contact`; robots references the sitemap. | Nine focused tests, lint, typecheck, isolated production build and rendered checks pass with fictional `https://www.example.test`. Existing noindex/disallows preserved. Release candidate must include this patch; actual Production origin and Preview indexing remain CONFIG-01/02 gates. |
+| CODE-01 — A. Code — **RESOLVED in 7B** | 7B verified the homepage canonical, the then-current sitemap and robots reference. Use the [current URL set](SEO.md#public-routes-and-intent) for release. | Nine focused tests, lint, typecheck, isolated production build and rendered checks pass with fictional `https://www.example.test`. Existing noindex/disallows preserved. Release candidate must include this patch; actual Production origin and Preview indexing remain CONFIG-01/02 gates. |
 | CONFIG-01 — B. Production configuration | SQL, Sanity, auth secrets, URL origins, mail and environment scopes not live-verified. 7D supplies the [target matrix and ledger](PRODUCTION-CONFIGURATION.md), not live sign-off. | Before any production write: signed target/config matrix with distinct environment identities, least-privilege credentials and approved production origin. |
 | CONFIG-02 — B | Production HTTPS/domain, Preview protection/noindex, ingress headers, action durations and mail authentication not verified. | Before exposure/mail: real-domain smoke checks, provider settings and DNS evidence. A successful local build is insufficient. |
 | DATA-01 — C. Client data | Tier 1 missing, 22 Tier 2 unresolved; no approved launch assortment/tier coverage. | Before enabling products/inviting affected customers: complete independent prices for their approved assortment, or explicit client approval of a narrower assortment/cohort. |
@@ -359,7 +367,7 @@ not been performed here.
 
 ## 8. Database and migration readiness
 
-**Six migrations**, chronological order:
+**Current inventory: seven migrations**, chronological order:
 
 | ID | Effect |
 | --- | --- |
@@ -369,27 +377,47 @@ not been performed here.
 | `20260906030000_product_prices` | ProductPrice, `(catalogKey, pricingTierId)` PK, tier FK/index and nonnegative finite NUMERIC(12,2) check. |
 | `20260906040000_submitted_orders` | Order/OrderItem, SUBMITTED and notification enums, unique references/customer-submission/item keys, FKs/indexes and amount/quantity checks. |
 | `20260907050000_case_catalog_tier_rank` | Positive unique tier rank; maps existing Tier 1/2 names to 1/2, remaining tiers above 2; nullable brand/packing snapshots. **Creates no tier rows.** |
+| `20260929090000_order_sheets` | Adds `Order.notificationHasAttachment`, OrderSheetVersion, OrderSheetActive, OrderSheetDraft and OrderExport, two export enums, checks, foreign keys, indexes and two immutability triggers. |
 
-Source comparison found current Prisma models consistent with the migration end
-state. SQL CHECK constraints are deliberately not expressible in Prisma schema:
+Verify the SQL CHECK constraints in addition to the Prisma models:
 `ProductPrice_nonnegative_finite_price`, `PricingTier_rank_positive`,
 `Order_total_valid`, `OrderItem_quantity_valid`, `OrderItem_amounts_valid`.
+The seventh migration bounds version and draft originals to 1 through
+2,097,152 bytes, requires nonnegative active revisions, limits non-null
+export bytes to 1 through 4,194,304 bytes and requires bytes, checksum, kind
+and generation time for READY exports.
 No fresh schema-diff database was created in 7A; prior isolated migration tests are
 historical evidence, not proof of production schema/drift.
 
 Expected application tables: User, Customer, PricingTier, ProductPrice,
-LoginRateLimit, AccountToken, Order, OrderItem; Prisma also tracks `_prisma_migrations`.
+LoginRateLimit, AccountToken, Order, OrderItem, OrderSheetVersion, OrderSheetActive,
+OrderSheetDraft and OrderExport. Prisma also tracks `_prisma_migrations`.
 No Product, Session, OAuth Account or Auth.js VerificationToken tables are required.
-IDs use Prisma CUID defaults at client level; raw SQL bootstrap must explicitly
-provide compatible IDs and updatedAt values. Prefer the reviewed Prisma process.
+IDs and UUIDs are generated by the client. Expect zero sequences in `public`.
+Use the reviewed Prisma bootstrap process.
+
+Check the six enums and labels against the migration files:
+
+- `Role`: ADMIN, CUSTOMER
+- `AccountTokenPurpose`: ACCOUNT_SETUP, PASSWORD_RESET
+- `OrderStatus`: SUBMITTED
+- `OrderNotificationStatus`: PENDING, ACCEPTED, FAILED
+- `OrderExportState`: PENDING, GENERATING, READY, FAILED
+- `OrderExportKind`: TEMPLATE, SNAPSHOT
 
 Identity/index requirements: unique User.email, Customer.userId/customerNumber,
 PricingTier.name/rank, AccountToken.tokenHash, Order.reference and customer/submission,
 OrderItem.order/catalogKey; expiry indexes on limiter/token, customer-tier and
 price-tier indexes, chronological/customer order indexes. User/Customer/tier/order
 deletes are restricted where referenced; AccountToken user deletion cascades.
-There is no SQL FK into Sanity and no DB trigger enforcing snapshot immutability;
-the app exposes no snapshot edits. Privileged direct writers remain responsible.
+The Excel tables require tier and uploader references, a unique active pointer
+per tier, a same-tier composite version reference, one export per order and
+an optional pinned version. Check the version tier/time, draft expiry and
+export state/claim indexes. Verify both enabled BEFORE UPDATE row triggers
+against the [migration SQL](../prisma/migrations/20260929090000_order_sheets/migration.sql).
+`order_sheet_version_immutable` rejects version updates. `order_export_immutable`
+protects pinned inputs and READY artifacts. Order and item snapshots rely on
+application controls and limited grants. Sanity has no SQL foreign key.
 
 `npm run db:deploy` = `prisma migrate deploy`: deliberate operator migration.
 `npm run build` = `prisma generate && next build`: **no migration or seed**.
@@ -397,7 +425,7 @@ the app exposes no snapshot edits. Privileged direct writers remain responsible.
 Migrate deploy applies tracked pending migrations; it does not replace a drift
 audit. On any error stop, inspect migration history and partial DDL, and follow
 recovery procedure; these SQL files do not wrap the whole release in BEGIN/COMMIT.
-Do not assume all six migrations roll back as one transaction. Never mark an
+Do not assume all seven migrations roll back as one transaction. Never mark an
 unsuccessful migration applied without proving the schema's actual state.
 
 Runtime pg adapter: max five connections per process, five-second connection
@@ -505,6 +533,8 @@ the audit clean or waive missing prices for customers actually receiving access.
 Maintain a private readiness sheet keyed by permanent catalogKey: SKU, name,
 approved category, brand/packing when applicable, price for each intended tier,
 image/description approval or explicit optional omission, availability approver/date.
+Record the separate public visibility decision and canonical slug for each product.
+Review missing visibility flags before exposing the public catalog.
 Publish availability in Studio in a paused-edit window after verification. Recheck
 every enabled product and tier on server refresh, then save new content baseline.
 Do not reapply the old all-false resolved file after enabling products: it would
@@ -580,8 +610,11 @@ deliberately reviewed. Never send real customer test mail from this audit.
 ## 14. Order operations readiness
 
 Customer: login → current tier catalog → integer **cases** → server review → submit
-→ saved reference/confirmation. Staff: SQL Order → notification attempt → refreshed
+→ saved reference/confirmation. Staff: SQL Order → Excel export → notification attempt → refreshed
 `/admin/orders` → offline availability/substitution/finalization/invoice/payment.
+
+Verify the saved workbook against the attachment. Staff can retry a failed export from
+order detail using the pinned inputs without sending mail again. See [recovery](ORDER-SHEETS.md#notifications-and-manual-recovery).
 
 PENDING/ACCEPTED/FAILED describe notification only; Order.status remains SUBMITTED.
 PENDING may mean interrupted send or uncertain result recording; FAILED can include
@@ -698,8 +731,8 @@ STOP release and request a bounded security patch before any broad upgrade.
 | --- | --- |
 | Public indexing | Root metadata index/follow true and robots allow `/` in **every environment**. Correct production intent; Preview needs verified hosting protection/noindex. Do not globally noindex production as a workaround. |
 | Canonicals | **7B verified:** homepage explicitly defines `/`, contact retains `/contact`; metadataBase uses shared `getSiteUrl()` with unchanged URL parsing/fallback. Production render emits one canonical per page on the configured fictional origin. Next serializes the root as `https://www.example.test` (equivalent to `/`). Valid wrong configuration remains a release STOP. |
-| Sitemap | **7B verified:** `app/sitemap.ts` returns only root and contact URLs; robots advertises the same origin's `/sitemap.xml`. URL-only entries, no guessed dates/frequencies/priorities. Redirects, private/utility/API/product routes, queries and fragments excluded. |
-| Public routes | `/` and `/contact`; `/about` permanently redirects to `/#about`, `/services` to `/#shop`. No substantive placeholder pages to index. |
+| Sitemap | `app/sitemap.ts` returns the five fixed paths plus eligible public product details. Verify the [exact URL set](SEO.md#client-facts-and-manual-post-deploy-checklist), excluding redirects, private/utility/API routes, queries and fragments. Robots references the same origin's `/sitemap.xml`. |
+| Public routes | `/`, `/contact`, `/fireworks-near-new-buffalo-mi`, `/wholesale`, `/products` and eligible `/products/[slug]`; `/about` permanently redirects to `/#about`, `/services` to `/#shop`. No substantive placeholder pages to index. |
 | Titles/descriptions/OG | Root Big Wicks title/description/twitter/OG; contact has specific metadata. OG slogan is still confirmation-required. app/opengraph-image.png and app/icon.jpg exist; visually approve final assets and verify rendered URLs. No manifest exists; PWA/manifest is not a launch requirement. |
 | Private routes | `(portal)` layout and explicit portal/confirmation/Studio metadata noindex; robots disallows protected paths and token pages. Auth remains actual security. Login inherits noindex even though not in robots disallow list. |
 | Token pages | no-referrer, private/no-store and X-Robots-Tag headers configured for setup/reset/forgot. Verify through live ingress; do not capture their query tokens. |
@@ -723,7 +756,7 @@ launch ledger, not secret values in this file.
 | Production domain/DNS/HTTPS/apex-www | No final domain supplied | Yes | Domain owner + Veriq, registrar/DNS/Vercel domains and browser. |
 | Deployment OS/Node/native image libraries | Node 24.x requested, versions locked | Yes | Vercel build/runtime output; platform-specific artifact inventory. |
 | Actual DATABASE_URL/Neon branch/role | App accepts provided URI | Yes | DB owner, private env view and Neon connection/branch console; no URI in reports. |
-| SQL migrations/schema/pooling/TLS/grants | Six migrations, static schema/adapter reviewed | Yes | DB operator; migration history, constraints, TLS/role test and approved connection checks. |
+| SQL migrations/schema/pooling/TLS/grants | Seven migrations and restricted role tested locally | Yes | DB operator; migration history, constraints, TLS/role test and approved connection checks. |
 | Neon backup/restore retention | Nothing live | Yes | DB/recovery owner; current plan and tested isolated restore. |
 | Sanity production dataset/public content | Schema/reader/import guards only | Yes | Sanity owner; dataset console, raw content inventory/export. |
 | Sanity roles/write-token/CORS | No app token; independent editor sign-in | Yes | Sanity owner; token grants/member roles/exact credentialed origins. |

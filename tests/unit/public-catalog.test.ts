@@ -97,7 +97,17 @@ it("builds category links from real identities, independent of category labels",
 });
 
 it("sitemap contains public products only and never invokes pricing", async () => {
-  expect(await sitemap()).toContainEqual({ url: expect.stringContaining("/products/sample") });
+  mock.content.mockResolvedValue([
+    fictionalProduct({ slug: "sample", available: false }),
+    fictionalProduct({ _id: "legacy", catalogKey: catalogKeys.two }),
+    fictionalProduct({ _id: "hidden", catalogKey: catalogKeys.hidden, publiclyVisible: false }),
+    fictionalProduct({ _id: "invalid", catalogKey: catalogKeys.orphan, slug: "Invalid slug" }),
+  ]);
+  const paths = (await sitemap()).map(({ url }) => new URL(url).pathname);
+  expect(paths.sort()).toEqual([
+    "/", "/contact", "/fireworks-near-new-buffalo-mi", "/wholesale", "/products",
+    "/products/sample", `/products/${catalogKeys.two}`,
+  ].sort());
   expect(mock.pricing).not.toHaveBeenCalled();
 });
 

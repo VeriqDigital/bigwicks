@@ -80,7 +80,7 @@ from its name, region or past data counts. Local configuration is not live evide
 | Catalog write-token presence | Local operator credential cleanup remains required. Vercel Development MUST BE ABSENT | MUST BE ABSENT; LIVE DASHBOARD CHECK REQUIRED | MUST BE ABSENT; LIVE DASHBOARD CHECK REQUIRED |
 | ALLOW_PRODUCTION_CATALOG_IMPORT | MUST BE ABSENT from Vercel Development; local configuration evidence is private | MUST BE ABSENT; LIVE DASHBOARD CHECK REQUIRED | MUST BE ABSENT; only dedicated authorized import process may use `true` |
 | Development seed variables | Only explicit disposable local seed process; local configuration evidence is private | ALLOW_DEVELOPMENT_SEED and all three SEED_*_PASSWORD variables MUST BE ABSENT | Same four variables MUST BE ABSENT |
-| Real customer data allowed? | No; isolated fictional/internal data | No; check lineage/import history without listing customers | Only approved data in later phase 6; no import in 7D |
+| Real customer data allowed? | No; isolated fictional/internal data | No; check lineage/import history without listing customers | Only approved data in runbook phase 7; no import in 7D |
 | Real customer email allowed? | No | No; no recipient sandbox exists | Only separately approved smoke/cohort in phases 8/10 |
 
 Local secret/token presence and workstation credential inventory details are not
@@ -130,7 +130,8 @@ values or raw logs.
 | Workload | VERIFIED repository requirement | Live acceptance |
 | --- | --- | --- |
 | Bulk invitations | `/admin/customers/invitations` requests 300 seconds; max 25, sequential 600 ms pacing; each mail call up to 10 seconds | Effective 300-second allowance and later timed internal smoke. 25 × 10 + 24 × 0.6 = 264.4 seconds excludes SQL/overhead; not a guaranteed batch duration. Start smaller; no automatic replay after interruption. |
-| Order actions | `/portal` requests 30 seconds; catalog fetch, SQL transaction, notification and status update | Check effective route duration and later order smoke with margin; saved order can survive email failure. |
+| Order actions | `/portal` requests 30 seconds; catalog fetch, SQL transaction, Excel generation, notification and status update | Verify the effective duration, worker packaging and attachment limits with an approved order smoke. |
+| Excel administration | `/admin/order-sheets` and order detail use a Node workbook subprocess. | Check effective hosting limits for inspection and generation, upload, preview, activation, download and recovery. See [order sheets](ORDER-SHEETS.md). |
 | Password reset | `/forgot-password` requests 30 seconds and uses Next `after()`; mail timeout 10 seconds | Confirm request-lifetime support and later internal smoke; not a durable queue. |
 | Sanity fetches | Runtime fetch 10 seconds, no retries; importer 30 seconds in separate operator process | Confirm outbound connectivity/latency later; import is not a Vercel function. |
 | Contact / individual account mail | Each provider call 10 seconds plus SQL/auth work; no dedicated 300-second export | Inspect actual hosting limits for these routes; verify later smoke within the effective duration. |
@@ -243,16 +244,25 @@ driver source. No app/parser change is justified without the final security cont
 **R1 — LIVE DASHBOARD CHECK REQUIRED:** DBA verifies exact effective grants,
 ownership, inherited roles and PUBLIC privileges against these capabilities;
 records role names/credential-manager references only. No grant/role changes now.
-Runtime must not own schema/tables or inherit the operator/administrative role;
+Runtime must not own the database, schema or objects or inherit operator/administrative roles;
 check PUBLIC CREATE on database/schema as well as explicit grants. No SUPERUSER,
 CREATEDB, CREATEROLE, replication, BYPASSRLS or unnecessary administration.
 
 ### A — Runtime
 
-CONNECT on the intended database, USAGE on `public`; application type usage for
-Role, AccountTokenPurpose, OrderStatus and OrderNotificationStatus. Required
-table-level privileges for current implementation (column narrowing is optional
-future DBA work, not assumed here):
+The [reviewed grants](runtime-grants.sql) are the exact SQL exercised by
+`node tests/security/run.mjs runtime-permissions` on disposable PostgreSQL 18.
+Use a fresh NOINHERIT login with no memberships, ownership or grant options.
+Substitute the approved login for `big_wicks_runtime` throughout. Before an
+authorized application in [phase 2](LAUNCH-RUNBOOK.md#phase-2--deliberate-sql-migration-and-bootstrap),
+the DBA reviews existing ACLs, default privileges and the effect of PUBLIC
+revocations on other users. The script assumes a dedicated database with an
+operator owning the database, schema and migrated objects. It grants access
+only to current objects and does not reset an existing login.
+
+Grant CONNECT on the intended database, USAGE on `public` and USAGE on all six
+enums: Role, AccountTokenPurpose, OrderStatus, OrderNotificationStatus,
+OrderExportState and OrderExportKind. Verify effective table privileges:
 
 | public table | Required runtime privileges | Reason |
 | --- | --- | --- |
@@ -264,37 +274,51 @@ future DBA work, not assumed here):
 | Order | SELECT, INSERT, UPDATE | Save snapshot and notification status; no DELETE |
 | OrderItem | SELECT, INSERT | Immutable item snapshots; no UPDATE/DELETE |
 | LoginRateLimit | SELECT, INSERT, UPDATE, DELETE | Atomic shared limiter upserts and expiry pruning |
+| OrderSheetVersion | SELECT, INSERT | Read originals/configuration and insert immutable versions on activation |
+| OrderSheetActive | SELECT, INSERT, UPDATE | Read, upsert and deactivate the tier pointer, advancing its revision |
+| OrderSheetDraft | SELECT, INSERT, DELETE | Upload, preview, prune expired drafts and consume an activated draft |
+| OrderExport | SELECT, INSERT, UPDATE | Pin inputs at submission or legacy recovery, claim, finish, fail, retry and download |
 | _prisma_migrations | None | Not read by normal application |
 
-No migration DDL, schema CREATE, table TRUNCATE or operator grants. Current IDs
-are client-generated text/UUID, not SERIAL/identity sequences; no sequence grants
-are needed for the six current migrations. Reassess if schema changes. Required
-row locks are covered by SELECT plus UPDATE on User/Customer. Evidence: `lib/auth`,
-`lib/admin`, `lib/pricing/service.ts`, `lib/orders/service.ts` and customer actions.
+Exclude database CREATE/TEMPORARY, schema CREATE, TRUNCATE, REFERENCES, TRIGGER,
+MAINTAIN and operator access. The seven migrations use client-generated text/UUID
+IDs and no sequences. Both immutability triggers fire without runtime EXECUTE
+on their functions. SELECT plus UPDATE supports User/Customer row locks.
+Review effective grants after each migration and before serving traffic.
+
+Table grants allow writes to User, including its role column. Application
+authorization and explicit customer field allowlists enforce the ADMIN boundary.
+Protect the runtime credential accordingly. Use the separate operator for
+initial bootstrap and [additional ADMIN creation](LAUNCH-RUNBOOK.md#additional-admin-creation--milestone-7e).
+The local test exercises auth, customer actions, pricing, orders, Excel and
+both operator cores with fictional data.
 
 ### B — Migration operator
 
 CONNECT; appropriate database CREATE if `public` must be created, otherwise schema
 USAGE/CREATE; ownership/effective owner capability over the app objects that are
-altered. The six [migration files](../prisma/migrations) create enums/tables/indexes,
-foreign keys/checks, alter User/PricingTier/OrderItem and SELECT/UPDATE PricingTier
-for rank backfill. Prisma must create/manage its `_prisma_migrations` table and
-use its migration lock. An owner of this dedicated app schema can perform these
+altered. The seven [migration files](../prisma/migrations) create enums, tables,
+indexes, foreign keys, checks, functions and triggers. They alter User, PricingTier,
+OrderItem and Order and require SELECT/UPDATE on PricingTier for rank backfill.
+Prisma must manage `_prisma_migrations` and use its migration lock. An owner of this dedicated app schema can perform these
 operations without cluster superuser/role administration. `migrate deploy` needs
 no development shadow database. Verify the exact installed Prisma/provider role
 combination in an isolated rehearsal; no production migration during 7D.
 
 ### C — Bootstrap operator
 
-CONNECT, USAGE on public/types, SELECT on all nine tables listed above, INSERT on
-PricingTier and User. Apply additionally locks **all nine**, including
-`_prisma_migrations`, in SHARE ROW EXCLUSIVE mode. SELECT/INSERT alone does not
+CONNECT, USAGE on public/types, SELECT on the eight original application tables
+(User, Customer, PricingTier, ProductPrice, AccountToken, Order, OrderItem,
+LoginRateLimit) and migration history, INSERT on PricingTier and User.
+The bootstrap core verifies seven migration identities and checksums. Apply locks
+**those nine tables**, including `_prisma_migrations`, in SHARE ROW EXCLUSIVE mode. SELECT/INSERT alone does not
 authorize that lock: table-level UPDATE on each of the nine is a sufficient
 cross-version option (or ownership). PostgreSQL 18 also permits MAINTAIN for
 any lock mode; confirm the actual major before considering that narrower DML
 alternative. DELETE/TRUNCATE also permit it but are not recommended grants.
 See [PostgreSQL LOCK privileges](https://www.postgresql.org/docs/18/sql-lock.html).
-Session/transaction settings for read-only transactions, public search path,
+Independently check all four Excel tables in phase 2.3. Bootstrap does not read
+or lock them. Session settings for read-only transactions, public search path,
 statement/lock timeouts must be allowed. Bootstrap performs no DDL or sequence use.
 
 **Recommendation:** B and C may share one controlled operator identity for the
@@ -529,8 +553,10 @@ Future catalog credential procedure (separate import authorization required):
 | SANITY_API_WRITE_TOKEN and import/seed controls | Operator processes only; no app build/runtime need. |
 | NODE_ENV, VERCEL, VERCEL_ENV | Platform/tool-owned; NODE_ENV=production applies to Preview too, and VERCEL_ENV is not an application isolation guard. |
 
-Evidence: installed Next.js 16.3.4 environment-variable and maxDuration guides,
-`sanity/environment.ts`, `config/seo.ts`, `auth.ts`, `lib/db.ts` and mail modules.
+The 7D review used the Next.js 16.3.4 environment-variable and maxDuration guides.
+The F01 baseline uses Next.js 16.5.3. See the [dependency review](DEPENDENCY-SECURITY.md).
+Configuration sources include `sanity/environment.ts`, `config/seo.ts`, `auth.ts`,
+`lib/db.ts` and the mail modules.
 No framework/app/build configuration was modified.
 
 ## Verified live items
@@ -563,7 +589,7 @@ changing status to VERIFIED (live).
 | V5 duration/region | Effective runtime limits/region compatible with workload | Vercel function metadata + later smoke | Source exports/timeouts only | Release operator `[CONFIRM]` | LIVE DASHBOARD CHECK REQUIRED | 8 smoke / 10 invites |
 | D1 SQL targets | Exact Production and Preview project/branch/database/lineage `[CONFIRM]` | DB owner + Neon metadata | Local URI only; provision state unknown | DB owner `[CONFIRM]` | USER CONFIRMATION REQUIRED; LIVE DASHBOARD CHECK REQUIRED | Any production write / 2 migration |
 | D2–D4 connection | Direct operator + pooled runtime targets, TLS/security/capacity `[CONFIRM]` | Provider Connect/settings + approved identity check | Local options incompatible with bootstrap | DB owner `[CONFIRM]` | LIVE DASHBOARD CHECK REQUIRED | 2 migration/bootstrap |
-| R1 privileges | A runtime; B/C controlled operator identities `[CONFIRM]` | DBA effective grant/ownership review | Code-derived requirements only | DBA `[CONFIRM]` | LIVE DASHBOARD CHECK REQUIRED | 2 migration/bootstrap; 4 runtime |
+| R1 privileges | A runtime; B/C controlled operator identities `[CONFIRM]` | DBA effective grant/ownership review | Local PostgreSQL 18 rehearsal only | DBA `[CONFIRM]` | LIVE DASHBOARD CHECK REQUIRED | 2 migration/bootstrap; 4 runtime |
 | B1 restore | Point/retention/options/RPO/RTO/rehearsal/owner `[CONFIRM]` | Provider history + rehearsal record | No recovery evidence | Recovery owner `[CONFIRM]` | USER CONFIRMATION REQUIRED; LIVE DASHBOARD CHECK REQUIRED | Any production migration/import |
 | A1 secret/origin | Independent strong Production secret; matching canonical origins | Secret custodian + Vercel + client origin approval | Code reviewed; exact local configuration evidence is private | Auth/hosting owner `[CONFIRM]` | LIVE DASHBOARD CHECK REQUIRED; USER CONFIRMATION REQUIRED | 4 runtime; 8 links |
 | S1 target | Exact Production project/dataset/visibility `[CONFIRM]` | Sanity owner + Manage metadata | Nonproduction pair only | Sanity owner `[CONFIRM]` | USER CONFIRMATION REQUIRED; LIVE DASHBOARD CHECK REQUIRED | Any production write / 3 catalog |
@@ -609,6 +635,7 @@ or OPS-02. No exception is inferred from code readiness or successful local test
 - [ ] V1–V5, D1–D4 as applicable, R1, B1, A1, S1–S3, M1–M4, N1–N3 have phase-appropriate evidence.
 - [ ] Preview isolation and operator-only credential absence verified across all scopes.
 - [ ] Restore rehearsal/retention/owners and runtime/operator separation signed off before writes.
+- [ ] After migration, verify exact effective runtime grants and absence of elevated access before phase 4.
 - [ ] Release owner authorizes the **specific next operation** only after its gates close.
 
 **Exact next action:** the operator and client complete a read-only dashboard target

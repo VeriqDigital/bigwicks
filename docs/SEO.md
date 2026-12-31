@@ -1,9 +1,7 @@
 # Big Wicks Fireworks — SEO and public information architecture
 
-September 30 update: `/products` and `/products/[slug]` are now implemented with
-public metadata and visible product sitemap entries. The four-route lists and
-catalog deferral below describe the earlier 8B milestone. See
-[Public catalog](PUBLIC-CATALOG.md) for the current contract and validation.
+The current release includes five fixed public routes and eligible product details.
+See [Public catalog](PUBLIC-CATALOG.md) for visibility and slug validation.
 
 Milestone 8B starts from main at `5110fba` (merged Milestone 8A / PR #24).
 The approved 8A homepage/contact design remains the foundation. This milestone
@@ -11,8 +9,7 @@ adds two individually authored public pages, not a generated location-page syste
 
 ## Public routes and intent
 
-Before 8B, the substantive indexable surface and sitemap contained only `/` and
-`/contact`. After 8B, the exact canonical public surface is:
+The canonical public surface includes these routes:
 
 | Route | Visitor/search intent | Primary action |
 | --- | --- | --- |
@@ -20,16 +17,24 @@ Before 8B, the substantive indexable surface and sitemap contained only `/` and
 | `/contact` | Ask a question, call, find store details | Contact the team |
 | `/fireworks-near-new-buffalo-mi` | Plan a nearby store visit from New Buffalo: distance, physical store, selection, assistance, hours and map | Get Directions |
 | `/wholesale` | Understand approved-account case ordering; existing customers find sign-in and prospective buyers contact staff | Existing Customer Sign In → `/account` |
+| `/products` | Browse the public catalog by category, name, brand or item number | View product details |
+| `/products/[slug]` | Review a publicly visible product | Browse the catalog or visit the store |
 
-All four pages are server-rendered, index/follow, with one explicit canonical.
-The two new pages are static/config-driven with no database, private catalog,
-pricing service or authentication dependency. The contact form keeps its existing
-server-side delivery/limiting behavior.
+Public pages use index/follow and one explicit canonical. Public product metadata
+and the sitemap use published content only. The product pages separately check
+the visitor's authorization before showing any wholesale pricing.
 
-`/about` and `/services` remain permanent redirects to homepage sections. No
-redirect, fragment, API, private/utility route or nonexistent product URL belongs
-in the sitemap. `app/sitemap.ts` emits only the four canonical URLs, with no
-invented modification dates. `app/robots.ts` retains every existing disallow and
+`app/sitemap.ts` emits URL-only entries for the five paths in `config/seo.ts`
+plus one `/products/[slug]` per eligible product from `getPublicCatalog()`.
+Missing/null `publiclyVisible` defaults to visible. Exclude explicit false,
+malformed visibility, invalid content, invalid or conflicting slugs and
+ambiguous keys. An absent slug uses the catalog key. A distinct valid slug
+is canonical and the key URL redirects. Wholesale availability and tier prices
+do not determine inclusion. An unavailable catalog yields only the five fixed
+URLs. Investigate that result if the approved catalog contains eligible products.
+
+Exclude redirects (including `/about` and `/services`), filters, fragments,
+API, private and utility routes. `app/robots.ts` retains every existing disallow and
 its configured sitemap reference. Robots is not authorization; authentication,
 private noindex and recovery-page response protections remain unchanged.
 
@@ -74,7 +79,7 @@ cost and private availability never enter public copy, metadata or schema.
 
 ## Metadata contract
 
-`config/seo.ts` supplies the existing `getSiteUrl()` origin, a four-route allowlist,
+`config/seo.ts` supplies the existing `getSiteUrl()` origin, a five-route allowlist,
 and shared public social metadata. Root `metadataBase` uses `NEXT_PUBLIC_SITE_URL`.
 The local fallback remains for development; a confirmed production origin is a
 launch gate. No unconfirmed production or preview domain is hardcoded.
@@ -85,6 +90,8 @@ launch gate. No unconfirmed production or preview domain is hardcoded.
 | `/contact` | Contact & Visit \| Big Wicks Fireworks |
 | `/fireworks-near-new-buffalo-mi` | Fireworks Near New Buffalo, MI \| Big Wicks Fireworks |
 | `/wholesale` | Wholesale Fireworks Ordering \| Big Wicks Fireworks |
+| `/products` | Fireworks Catalog \| Big Wicks Fireworks |
+| `/products/[slug]` | Product name \| Big Wicks Fireworks |
 
 Descriptions:
 
@@ -93,7 +100,9 @@ Descriptions:
 - New Buffalo: “Visit Big Wicks Fireworks, 3 miles south of downtown New Buffalo on IN-39 in La Porte, Indiana. Explore the selection, check hours, and get directions.”
 - Wholesale: “Learn how approved Big Wicks wholesale customers view assigned pricing, order full cases, and submit requests for staff review. Sign in or contact the team.”
 
-Every public page explicitly supplies its own Open Graph title/description/URL,
+The catalog uses a fixed description. Details use public product descriptions
+or the name and optional brand fallback. A product image overrides the storefront
+image when available. Every public page supplies its own Open Graph title/description/URL,
 site name/locale/type and Twitter title/description/card. Both social formats use
 the existing real `/images/store/big-wicks-storefront-front.jpg`, resolved through
 metadataBase. The strong homepage title/description are preserved; social titles
@@ -129,11 +138,10 @@ service areas are invented. Geo is deferred: no authoritative coordinates are
 configured. Valid markup is not a promise of rich results or rankings.
 Official Google Search Central references reviewed September 11, 2026.
 
-## Future public retail catalog — deferred
+## Historical 8B catalog proposal
 
-Potential architecture: `/fireworks`, `/fireworks/[category]`,
-`/fireworks/[category]/[product]`. None is implemented or linked as a live route.
-The existing eight homepage cards keep their working in-store destinations.
+The current catalog uses `/products` and `/products/[slug]`. The earlier proposal considered `/fireworks`, `/fireworks/[category]`,
+`/fireworks/[category]/[product]`. Homepage category cards now link to the catalog.
 
 Prerequisites: reviewed public product content; adequate images/descriptions;
 explicit public availability semantics; prices kept private; no live-inventory
@@ -158,7 +166,7 @@ git diff --check
 If the existing font fixture is missing, run `node tests/public-site/fonts.mjs`
 first (downloads only the already-used Google Fonts). The full public runner runs
 focused SEO unit tests, Prisma generation, ESLint, Next route typegen, TypeScript,
-and a production build. It then verifies all four routes and the existing homepage/
+and a production build. It then verifies the five fixed routes and the existing homepage/
 contact interactions, assets, links, canonical/social data, schema, sitemap, robots,
 redirects, private noindex and mobile-bar boundaries. Responsive checks cover
 360, 390, 430, 768, 1024, 1440 and 1920px, with full-page and first-viewport captures
@@ -188,10 +196,15 @@ GBP URL and production contact recipient. No missing facts were filled from sear
 After client sign-off and a separately authorized deployment:
 
 - [ ] Verify the final HTTPS canonical domain and Production `NEXT_PUBLIC_SITE_URL`.
-- [ ] Fetch `/sitemap.xml`: exactly the four canonical public URLs, no private routes.
+- [ ] Fetch `/sitemap.xml` and compare its unique HTTPS URLs with the five fixed paths
+  (`/`, `/contact`, `/fireworks-near-new-buffalo-mi`, `/wholesale`, `/products`)
+  and the independently reviewed eligible published product slug set.
+  Check for duplicates, missing pages, private URLs, filters and redirect aliases.
+- [ ] Check a visible product, a hidden product and a key redirect where applicable.
+  Confirm public access separately from wholesale availability.
 - [ ] Check public 200/index-follow/canonicals, robots sitemap reference and private noindex.
 - [ ] Add/verify the correct Search Console property if needed; submit the sitemap.
-- [ ] Use URL Inspection for `/`, `/contact`, `/fireworks-near-new-buffalo-mi`, `/wholesale`.
+- [ ] Use URL Inspection for all five fixed routes and representative eligible product details.
 - [ ] Use Google Rich Results Test where applicable; review rendered schema against visible facts.
 - [ ] Request indexing once the production domain is final; monitor Google's selected canonicals.
 - [ ] Confirm GBP website URL points to the canonical site.
