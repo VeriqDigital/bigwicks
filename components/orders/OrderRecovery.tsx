@@ -6,6 +6,7 @@ import { checkSubmissionAction } from "@/app/(wholesale)/portal/order-actions";
 
 // Keep only a lookup hint in this tab. The sealed review stays in memory.
 const key = "big-wicks:pending-submission";
+const changeEvent = "big-wicks:pending-submission-changed";
 
 function pendingSubmission() {
   try {
@@ -17,13 +18,18 @@ function pendingSubmission() {
 
 function subscribe(onChange: () => void) {
   window.addEventListener("pageshow", onChange);
-  return () => window.removeEventListener("pageshow", onChange);
+  window.addEventListener(changeEvent, onChange);
+  return () => {
+    window.removeEventListener("pageshow", onChange);
+    window.removeEventListener(changeEvent, onChange);
+  };
 }
 
 export function rememberSubmission(id: string) {
   try {
     if (sessionStorage.getItem(key) === id) return false;
     sessionStorage.setItem(key, id);
+    window.dispatchEvent(new Event(changeEvent));
     return true;
   } catch { /* The original review can still be retried without storage. */ }
   return false;
@@ -31,7 +37,9 @@ export function rememberSubmission(id: string) {
 
 export function forgetSubmission(id: string) {
   try {
-    if (sessionStorage.getItem(key) === id) sessionStorage.removeItem(key);
+    if (sessionStorage.getItem(key) !== id) return;
+    sessionStorage.removeItem(key);
+    window.dispatchEvent(new Event(changeEvent));
   } catch { /* Storage may be disabled. */ }
 }
 
