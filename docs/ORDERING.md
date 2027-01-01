@@ -120,10 +120,20 @@ customer authorization/session binding still applies. An expired unused review
 cannot create an order. References and submission IDs never grant authorization.
 
 The UI keeps the review/token after an interrupted submission so **Submit order
-request** retries the same intent. Starting a fresh review generates a new intent;
-it is not deduplicated by identical product contents, which may be legitimate.
-There is no durable draft or customer order-history list. If a browser is closed
-and loses its review/confirmation URL, staff can locate the saved request.
+request** retries the same intent. If the database loses the commit acknowledgement,
+the service looks up the original customer and submission UUID and verifies the
+review hash. A saved match returns its reference without repeating side effects.
+Staff can reconcile a PENDING notification and recover the export by reference.
+
+Before submit, the portal saves only the review's submission UUID in tab-scoped
+session storage. After a reload or return to the catalog, **Check for confirmation**
+performs a read-only lookup scoped to the signed-in customer. It works even during
+a catalog outage. The matching confirmation clears the hint. A missing result may
+mean the original request is still running. Check again or contact Big Wicks before
+creating a fresh review. A fresh review has its own UUID and can intentionally
+produce a separate order with identical contents. If the tab or storage is lost,
+the review directs customers to staff, who can check the saved orders. The hint
+tracks only the latest attempt in that tab and carries no authorization.
 
 On `submitted`, the Server Action calls `redirect(confirmationPath,
 RedirectType.replace)` outside any catch block. Next.js 16.5.3 supplies an HTTP 200
@@ -192,7 +202,8 @@ Direct delivery is not durable background execution or guaranteed email delivery
 `/portal/confirmation/[reference]` is an individual saved confirmation, not a
 history list. Both page and service require CUSTOMER and resolve ownership from
 the current server-side customer association. Other customers, ADMIN and anonymous
-users cannot access it. Its explicit DTO excludes notification/tier/internal IDs.
+users cannot access it. The customer DTO includes the review UUID for matching the
+tab hint and excludes notification, tier, database record IDs and login email.
 ADMIN pages/services independently require ADMIN. Orders is added only to the
 internal admin navigation; public navigation is unchanged.
 
@@ -218,9 +229,9 @@ Playwright passes with unconfigured and locally intercepted Sanity. Resend is
 mocked/intercepted and the staff recipient is `orders@example.test`. Test orders
 never touch preview/production SQL or remote Sanity. Run `npm run build` afterward
 to restore the ordinary local configuration before manual `npm start`.
-Playwright's `chromium` project runs the full suite; `firefox-orders` runs the five
+Playwright's `chromium` project runs the full suite; `firefox-orders` runs the seven
 order scenarios, including successful/lost-response submission, stale reviews,
-notification failure, customer isolation and responsive views. Both run against
+notification failure, reload recovery, unresolved checks, customer isolation and responsive views. Both run against
 the same isolated harness with one worker. Normal success uses the original
 unintercepted Server Action response; only lost-response recovery buffers/aborts
 that response. To select only Firefox against an

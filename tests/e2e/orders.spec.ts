@@ -124,6 +124,44 @@ for (const interrupted of [false, true]) {
   });
 }
 
+test("a reload after a lost response checks the saved confirmation without resubmitting", async ({ page }) => {
+  await login(page);
+  await page.getByLabel("Cases for Alpha fictional order product", { exact: true }).fill("2");
+  await review(page);
+  await page.route((url) => url.pathname === "/portal", async (route) => {
+    if (!route.request().headers()["next-action"]) return route.continue();
+    const response = await route.fetch({ maxRedirects: 0 });
+    expect(response.headers()["x-action-redirect"]).toMatch(/confirmation\/BW-/);
+    await route.abort("failed");
+  }, { times: 1 });
+  await page.getByRole("button", { name: "Submit order request" }).click();
+  await expect(page.getByRole("status")).toContainText("before starting another order");
+  const saved = await db.order.findFirstOrThrow({ where: { customerId } });
+  await content([], true);
+  await page.reload();
+  const check = page.getByRole("button", { name: "Check for confirmation" });
+  await expect(check).toBeVisible();
+  await check.click();
+  await expect(page.getByTestId("order-reference")).toHaveText(saved.reference);
+  await page.getByRole("link", { name: "Return to catalog" }).click();
+  await expect(page.getByRole("heading", { name: "Catalog temporarily unavailable" })).toBeVisible();
+  await expect(check).toHaveCount(0);
+  expect(await db.order.count({ where: { customerId } })).toBe(1);
+});
+
+test("an unresolved request gives staff guidance and never submits automatically", async ({ page }) => {
+  await login(page);
+  await page.getByLabel("Cases for Alpha fictional order product", { exact: true }).fill("2");
+  await review(page);
+  await page.route((url) => url.pathname === "/portal", (route) => route.abort("failed"), { times: 1 });
+  await page.getByRole("button", { name: "Submit order request" }).click();
+  await expect(page.getByRole("status")).toContainText("Submission was interrupted");
+  await page.reload();
+  await page.getByRole("button", { name: "Check for confirmation" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "contact Big Wicks" })).toContainText("may still be processing");
+  expect(await db.order.count({ where: { customerId } })).toBe(0);
+});
+
 test("quantity entry, review, persisted confirmation, staff notification and order snapshots work end to end", async ({ page, browser, playwright }) => {
   await login(page);
   const quantity = page.getByLabel("Cases for Alpha fictional order product", { exact: true });

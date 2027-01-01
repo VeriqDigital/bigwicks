@@ -10,6 +10,7 @@ import { quantityValue, lineTotal, sumAmounts, MAX_ORDER_LINES } from "@/lib/ord
 import { reviewOrderAction, submitOrderAction } from "@/app/(wholesale)/portal/order-actions";
 import type { OrderReview as Review } from "@/lib/orders/types";
 import OrderReview from "@/components/orders/OrderReview";
+import { OrderRecovery, rememberSubmission, forgetSubmission } from "@/components/orders/OrderRecovery";
 
 const control = "mt-2 min-h-12 w-full min-w-0 rounded-sm border border-(--border) bg-white px-3 text-base font-normal";
 
@@ -41,17 +42,25 @@ export default function Catalog({ products }: { products: CustomerCatalogProduct
   function submitRequest() {
     if (!review || submitting.current) return;
     submitting.current = true;
+    const firstAttempt = rememberSubmission(review.submissionId);
     setOrderMessage("");
     // The action owns navigation. Keep its redirect signal in React's action
     // lifecycle so Next's RedirectBoundary handles it, not our failure UI.
     startTransition(async () => {
       try {
         const result = await submitOrderAction(review.token);
-        if (result.status === "review") { setReview(result.review); setOrderMessage(result.message ?? "Review the refreshed values."); }
-        else if (result.status === "invalid") setOrderMessage(result.message);
+        if (result.status === "review") {
+          forgetSubmission(review.submissionId);
+          setReview(result.review);
+          setOrderMessage(result.message ?? "Review the refreshed values.");
+        }
+        else if (result.status === "invalid") {
+          if (firstAttempt && !result.uncertain) forgetSubmission(review.submissionId);
+          setOrderMessage(result.message);
+        }
       } catch (error) {
         unstable_rethrow(error);
-        setOrderMessage("Submission was interrupted. Retry this submission to recover the same order, or sign in again if your session ended.");
+        setOrderMessage("Submission was interrupted. Retry this submission to recover the same order. If you lose this review, check for confirmation in the catalog or contact Big Wicks before starting another order.");
       } finally {
         submitting.current = false;
       }
@@ -65,13 +74,14 @@ export default function Catalog({ products }: { products: CustomerCatalogProduct
 
   if (review) return <OrderReview review={review} message={orderMessage} pending={pending} onBack={() => { setReview(null); setOrderMessage(""); }} onSubmit={submitRequest} />;
 
-  if (products.length === 0) return <section className="border border-(--border) bg-white p-8" aria-labelledby="catalog-empty">
+  if (products.length === 0) return <><OrderRecovery /><section className="border border-(--border) bg-white p-8" aria-labelledby="catalog-empty">
     <p className="mb-3 text-sm text-(--muted)">0 products</p>
     <h2 id="catalog-empty" className="font-heading text-2xl font-bold">No products are currently available.</h2>
     <p role="status" className="mt-3 text-(--muted)">Check back later to browse the catalog.</p>
-  </section>;
+  </section></>;
 
   return <section aria-label="Product catalog" className="pb-44">
+    <OrderRecovery />
     {orderMessage && <p role="status" className="mb-5 border-l-4 border-(--red) bg-white p-4">{orderMessage} <a href="/portal" className="underline">Reload catalog</a></p>}
     <div className="grid grid-cols-2 gap-4 border-y border-(--border) py-5 lg:grid-cols-[2fr_1fr_1fr]">
       <div className="col-span-2 min-w-0 text-sm font-semibold lg:col-span-1">

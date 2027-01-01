@@ -64,7 +64,9 @@ export default function OrderReview({
         {pending ? "Submitting…" : "Submit order request"}
       </button>
       <p className="mt-3 text-sm text-(--muted)">
-        If submission is interrupted, retry here to recover the same request.
+        If you already submitted and lost the confirmation, contact Big Wicks
+        before placing another order. A new review can create a second order
+        with the same items.
       </p>
     </section>
   );

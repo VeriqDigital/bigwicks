@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import type { Prisma } from "@/generated/prisma/client";
 import type { OrderReceipt } from "./types";
 import { exportMetadata } from "@/lib/order-sheets/metadata";
+import { z } from "zod";
 
 const referencePattern = /^BW-[A-F0-9]{20}$/;
 const withItems = { items: { orderBy: { catalogKey: "asc" as const } } };
@@ -14,13 +15,23 @@ function receipt(order: StoredOrder): OrderReceipt {
     items: order.items.map((item) => ({ catalogKey: item.catalogKey, sku: item.skuSnapshot, name: item.productNameSnapshot,
       brand: item.brandSnapshot, packing: item.packingSnapshot, unitPrice: item.unitPriceSnapshot.toFixed(2), lineTotal: item.lineTotalSnapshot.toFixed(2), quantity: item.quantity })) };
 }
+export async function findSubmissionReference(submissionId: unknown) {
+  const user = await requireCustomer();
+  const id = z.uuid().safeParse(submissionId);
+  if (!id.success) return null;
+  const order = await getDb().order.findUnique({
+    where: { customerId_submissionId: { customerId: user.customer.id, submissionId: id.data } },
+    select: { reference: true },
+  });
+  return order?.reference ?? null;
+}
 export async function getCustomerConfirmation(reference: unknown) {
   const user = await requireCustomer();
   if (typeof reference !== "string" || !referencePattern.test(reference)) notFound();
   const order = await getDb().order.findFirst({ where: { reference, customerId: user.customer.id }, include: withItems });
   if (!order) notFound();
   // Explicit customer DTO: no notification status, tier ID, internal IDs or email.
-  return receipt(order);
+  return { ...receipt(order), submissionId: order.submissionId };
 }
 export async function getAdminOrder(reference: unknown) {
   await requireAdmin();
